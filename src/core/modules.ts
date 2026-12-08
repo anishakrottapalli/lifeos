@@ -58,6 +58,7 @@ export const DEFAULT_MODULES: ModuleDef[] = [
     fields: [
       f("Type", "select", ["Personal", "Venture"]),
       f("Status", "select", ["Idea", "Active", "Paused", "Done"]),
+      f("Division", "select", ["Content", "Software", "Service"]),
     ],
   },
   {
