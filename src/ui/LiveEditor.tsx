@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { kindOf, listPrefix, renderBlock, splitBlocks, toggleTodo } from "./liveEditor";
+import { kindOf, listPrefix, renderBlock, splitBlocks, toggleTodo } from "./liveEditorLogic";
 
 /**
  * A Markdown page that reads like Notion: every line you are not editing is drawn nicely (headings big,

@@ -43,6 +43,8 @@ osascript -e 'tell application "LifeOS" to quit' >/dev/null 2>&1
 sleep 1
 rm -rf "/Applications/LifeOS.app"
 ditto "$APP" "/Applications/LifeOS.app" || fail "couldn't copy LifeOS into Applications."
+# Remove the build copy so there is only one LifeOS on this Mac (the next update makes a fresh one).
+rm -rf "$APP"
 
 # Tell macOS about the new copy (it can remember the old one and say "the executable is missing").
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/LifeOS.app" >/dev/null 2>&1

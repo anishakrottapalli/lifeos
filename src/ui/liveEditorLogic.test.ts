@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindOf, listPrefix, renderBlock, splitBlocks, toggleTodo } from "./liveEditor";
+import { kindOf, listPrefix, renderBlock, splitBlocks, toggleTodo } from "./liveEditorLogic";
 
 describe("live Markdown editor", () => {
   it("cuts a page into blocks and joins back to the same text", () => {
