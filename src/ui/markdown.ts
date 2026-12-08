@@ -1,6 +1,5 @@
 // A small Markdown-to-HTML converter for the notes Preview.
-// Built in (no library) so it runs on older Macs: the "marked" library uses
-// JavaScript that Safari 16 on macOS Big Sur can't read.
+// Built in (no library) to keep the app small.
 // Covers: # headings, paragraphs, - and 1. lists, > quotes, ``` code blocks,
 // ---, **bold**, *italic*, `code`, [links](url). Everything is escaped first,
 // so text in a note can never run as code.

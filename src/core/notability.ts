@@ -1,7 +1,7 @@
 // Reading a Notability ".note" file: the typed text, the date, and any pictures or
 // recordings inside it. A .note is a zip package. Its Session.plist is an Apple
 // "keyed archive" (a binary property list) that holds the typed text. Nothing here
-// uses a library, so it runs on older Macs.
+// uses a library, to keep the app small.
 
 export interface NoteFile {
   kind: "image" | "audio" | "pdf";

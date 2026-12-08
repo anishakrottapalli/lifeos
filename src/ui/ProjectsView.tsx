@@ -48,6 +48,8 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
         ))}
       </div>
 
+      {tab === "Venture" && <VenturePlan ventures={projects} open={(id) => go({ view: "item", id })} />}
+
       {projects.length === 0 ? (
         <div className="empty">
           <p>No projects yet.</p>
@@ -60,7 +62,7 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
           <thead>
             <tr>
               <th>Project</th>
-              <th>Type</th>
+              <th>{tab === "Venture" ? "Division" : "Type"}</th>
               <th>Sub-projects</th>
               <th>Updated</th>
             </tr>
@@ -76,7 +78,7 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
                     {p.title}
                   </span>
                 </td>
-                <td>{displayValue(p.fields["Type"])}</td>
+                <td>{tab === "Venture" ? displayValue(p.fields["Division"]) || "—" : displayValue(p.fields["Type"])}</td>
                 <td className="muted">{allProjects.filter((q) => store.index.parentProject(q)?.id === p.id).length || "—"}</td>
                 <td className="muted">{timeAgo(p.updated)}</td>
               </tr>
@@ -124,6 +126,56 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
         />
       )}
     </div>
+  );
+}
+
+/** The overall business plan shown above the Ventures table: the umbrella company and its divisions. */
+const UMBRELLA = {
+  name: "[Umbrella Company Name]",
+  nameIdeas: ["Foundry", "Actualized"],
+  tagline: "Where creative vision meets expert execution.",
+  description: "A multi-division creative house built to launch stories, software, and service that resonate—with purpose and impact.",
+  divisions: [
+    { name: "Content Division", field: "Content" },
+    { name: "Software & Applications Division", field: "Software" },
+    { name: "Service Division", field: "Service" },
+  ],
+};
+
+function VenturePlan({ ventures, open }: { ventures: Item[]; open: (id: string) => void }) {
+  return (
+    <section className="venture-plan" aria-label="Business plan">
+      <div className="vp-umbrella">
+        <span className="vp-label">Umbrella company</span>
+        <div className="vp-name">{UMBRELLA.name}</div>
+        <div className="vp-ideas muted small">
+          Name ideas:{" "}
+          {UMBRELLA.nameIdeas.map((n) => (
+            <span key={n} className="vp-chip">
+              {n}
+            </span>
+          ))}
+        </div>
+        <p className="vp-tagline">{UMBRELLA.tagline}</p>
+        <p className="vp-desc muted">{UMBRELLA.description}</p>
+      </div>
+      <div className="vp-stem" aria-hidden="true" />
+      <div className="vp-divisions">
+        {UMBRELLA.divisions.map((d) => (
+          <div key={d.name} className="vp-division">
+            <span className="vp-label">Division</span>
+            <div className="vp-division-name">{d.name}</div>
+            {ventures
+              .filter((v) => displayValue(v.fields["Division"]) === d.field)
+              .map((v) => (
+                <button key={v.id} className="vp-project" onClick={() => open(v.id)}>
+                  {v.title}
+                </button>
+              ))}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

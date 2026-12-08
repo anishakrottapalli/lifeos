@@ -634,3 +634,21 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .lb-table th { background: var(--hover); font-weight: 600; }
 .lb-input.lb-k-code, .lb-input.lb-k-table { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; line-height: 1.55; }
 .lb-below { min-height: 240px; cursor: text; }
+
+/* Ventures tab: the umbrella company and its divisions, above the table */
+.venture-plan { margin: 4px 0 34px; display: flex; flex-direction: column; align-items: center; }
+.vp-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-soft); font-weight: 600; }
+.vp-umbrella { width: min(620px, 100%); text-align: center; padding: 22px 26px; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.vp-name { font-family: var(--font-heading); font-size: 24px; font-weight: 650; margin: 6px 0 8px; }
+.vp-ideas { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.vp-chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; color: var(--text); }
+.vp-tagline { font-family: var(--font-heading); font-size: 16px; font-weight: 600; margin: 14px 0 6px; }
+.vp-desc { margin: 0; line-height: 1.5; }
+.vp-stem { width: 1px; height: 22px; background: var(--line-strong); }
+.vp-divisions { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; position: relative; padding-top: 22px; }
+.vp-divisions::before { content: ""; position: absolute; top: 0; left: calc(100% / 6); right: calc(100% / 6); height: 1px; background: var(--line-strong); }
+.vp-division { position: relative; text-align: center; padding: 16px 14px; background: var(--note); border: 1px solid var(--note-line); border-radius: var(--radius); }
+.vp-division::before { content: ""; position: absolute; top: -22px; left: 50%; width: 1px; height: 22px; background: var(--line-strong); }
+.vp-division-name { font-family: var(--font-heading); font-size: 15px; font-weight: 600; margin-top: 4px; }
+.vp-project { display: block; margin: 10px auto 0; padding: 4px 12px; border-radius: 999px; background: var(--pill); border: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+.vp-project:hover { background: var(--hover); }
