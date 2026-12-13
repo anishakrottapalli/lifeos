@@ -40,7 +40,7 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
           </div>
         </div>
         <p className="muted">
-          {allProjects.length} project{allProjects.length === 1 ? "" : "s"} · Personal and Ventures
+          {allProjects.length} project{allProjects.length === 1 ? "" : "s"}
         </p>
       </header>
 
