@@ -12,19 +12,9 @@ import { FOLDER_MOVES, OLD_CATEGORY_FOLDERS } from "./reorganize";
 import { parseNote } from "./notability";
 import { newId } from "./ids";
 import {
-  ALL_PART_KEYS,
-  DOCS_FILE,
-  DOCS_KEY,
-  MAIN_FILE,
-  MAIN_TEMPLATE,
+  DETAILS_TEMPLATE,
   MODULES_FOLDER,
-  OVERVIEW_KEY,
-  OVERVIEW_TEMPLATE,
-  SECTIONS,
-  docsTemplate,
-  hasLeanCanvas,
   moduleTemplate,
-  type PartKey,
 } from "./projects";
 import {
   datePrefix,
@@ -34,7 +24,6 @@ import {
   isNote,
   isBoardFile,
   BOARD_FILE,
-  projectFile,
   join,
   nowStamp,
   safeFolder,
@@ -43,6 +32,7 @@ import {
   today,
   uniqueName,
 } from "./paths";
+import { DETAILS_FILE, LAYOUT_FILE, cardFileText, cardStem, cardWords, hasOwnFile, isDetailsFile, layoutText, weblocText } from "./projectFiles";
 
 const MODULES_FILE = ".lifeos/modules.json";
 
@@ -203,27 +193,120 @@ export class LifeStore {
     }
   }
 
-  /** Projects made before the .lifeos file existed become one "<name>.lifeos" file as soon as LifeOS opens. */
+  /**
+   * Every project becomes "details.md" plus its own files (see projectFiles.ts) as soon as LifeOS opens.
+   * The old project file and main.md are moved to .trash once the new files are written.
+   */
   private async upgradeOldProjects() {
     for (const p of this.index.projects()) {
-      if (p.path.endsWith(".lifeos")) continue;
+      if (isDetailsFile(p.path)) continue;
       try {
-        await this.run(async () => {
-          const fresh = this.index.items.get(p.id);
-          if (!fresh || fresh.path.endsWith(".lifeos")) return;
-          const dir = dirName(fresh.path);
-          const newPath = join(dir, uniqueName(stripExt(projectFile(fileName(dir))), ".lifeos", this.taken(dir, fresh.path)));
-          await this.storage.move(fresh.path, newPath);
-          this.cache.delete(fresh.path);
-          await this.trashOldBoard(dir);
-          // Keep the Board that was in projectboard.lifeos by writing it into the new file.
-          await this.writeNote(newPath, serializeItem({ ...fresh, path: newPath }, this.projectsModule()));
-          await this.rescanNow();
-        });
-      } catch {
-        /* leave this one as it is; it will upgrade the next time it is saved */
+        await this.run(() => this.toDetailsNow(p.id));
+      } catch (e) {
+        console.error(`Couldn't tidy the project "${p.title}"; it was left as it was`, e);
       }
     }
+  }
+
+  private async toDetailsNow(id: string) {
+    const old = this.index.items.get(id);
+    if (!old || isDetailsFile(old.path)) return;
+    const mod = this.projectsModule();
+    const dir = dirName(old.path);
+    const path = join(dir, DETAILS_FILE);
+    // A details.md of your own that is already there keeps its text under another name.
+    const inTheWay = this.index.entries.find((e) => dirName(e.path) === dir && fileName(e.path).toLowerCase() === DETAILS_FILE);
+    if (inTheWay) await this.storage.move(inTheWay.path, join(dir, uniqueName("details", ".md", this.taken(dir))));
+    const mainPath = join(dir, "main.md");
+    const main = this.index.byPath.get(mainPath);
+    const isMain = main?.kind === "main";
+    // main.md's writing moves into details.md (a template nobody wrote in doesn't).
+    const written = isMain && main.body.trim() !== DETAILS_TEMPLATE.trim() ? main.body.trim() : "";
+    const body = [...new Set([old.body.trim(), written].filter(Boolean))].join("\n\n");
+    const details: Item = {
+      ...old,
+      path,
+      hasId: true,
+      id: old.hasId ? old.id : newId(),
+      body: body ? `${body}\n` : "",
+      files: [...new Set([...old.files, ...(isMain ? main.files : [])])],
+      tags: [...new Set([...old.tags, ...(isMain ? main.tags : [])])],
+      links: [...old.links, ...(isMain ? main.links : [])],
+      created: old.created || today(),
+      updated: old.updated || nowStamp(),
+    };
+    const board = (old.board ?? []).map((c) => (c.type === "page" && c.page === "overview" ? { ...c, page: "main" } : c));
+    await this.saveLayout(dir, [], board);
+    await this.writeNote(path, serializeItem(details, mod));
+    // Only now that the new files are written do the old ones go (kept in .trash).
+    const stamp = nowStamp().replace(/[:T]/g, "-");
+    for (const p of [old.path, ...(isMain ? [mainPath] : [])]) {
+      await this.storage.move(p, join(".trash", stamp, p));
+      this.cache.delete(p);
+    }
+    await this.trashOldBoard(dir);
+    await this.rescanNow();
+  }
+
+  /**
+   * Write the artboard: each text box, sticky note and link to a file of its own, then the layout.
+   * A card's file is renamed to follow its first words; one whose card is gone goes to .trash.
+   */
+  private async saveLayout(dir: string, before: BoardCard[], board: BoardCard[]) {
+    const stamp = nowStamp().replace(/[:T]/g, "-");
+    const saved = new Map(before.filter((c) => c.source).map((c) => [c.id, c.source!]));
+    const used = new Set(this.index.entries.filter((e) => dirName(e.path) === dir).map((e) => fileName(e.path).toLowerCase()));
+    const freeName = (stem: string, ext: string) => {
+      const name = uniqueName(stem, ext, (n) => used.has(n.toLowerCase()));
+      used.add(name.toLowerCase());
+      return name;
+    };
+    const out: BoardCard[] = [];
+    for (const card of board) {
+      const { source: _stale, ...plain } = card;
+      if (!hasOwnFile(card)) {
+        out.push(plain);
+        continue;
+      }
+      // Only a file this card already had on disk is its own (never trust a name the screen remembered).
+      let source = saved.get(card.id);
+      const ext = card.type === "embed" ? ".webloc" : ".md";
+      const path = source ? join(dir, source) : "";
+      const old = source ? await this.storage.read(path) : null;
+      const words = card.text ?? "";
+      const content = card.type === "embed" ? weblocText(card.url ?? "") : cardFileText(old, words);
+      if (!source && card.type !== "embed" && !words.trim()) {
+        out.push(plain); // nothing written yet: no file yet
+        continue;
+      }
+      if (!source) {
+        source = freeName(cardStem(card), ext);
+      } else if (old !== null) {
+        // Follow the first words, unless you gave the file a name of your own.
+        const was = card.type === "embed" ? stripExt(source) : cardStem(card, cardWords(old));
+        const is = cardStem(card);
+        if (card.type !== "embed" && is.toLowerCase() !== was.toLowerCase() && stripExt(source).replace(/ \d+$/, "") === was) {
+          const next = freeName(is, ext);
+          await this.storage.move(path, join(dir, next));
+          this.cache.delete(path);
+          source = next;
+        }
+      }
+      const target = join(dir, source);
+      if (old !== content) {
+        await this.writeNote(target, content);
+        if (!this.index.entries.some((e) => e.path === target)) this.index.entries.push({ path: target, mtime: Date.now(), size: 0 });
+      }
+      out.push({ ...plain, source });
+    }
+    const kept = new Set(board.map((c) => c.id));
+    for (const c of before) {
+      if (!c.source || kept.has(c.id)) continue;
+      const p = join(dir, c.source);
+      if (await this.storage.exists(p)) await this.storage.move(p, join(".trash", stamp, p));
+      this.cache.delete(p);
+    }
+    await this.storage.write(join(dir, LAYOUT_FILE), layoutText(out));
   }
 
   async changeRoot(root: string) {
@@ -288,6 +371,17 @@ export class LifeStore {
     for (const p of [...this.cache.keys()]) if (!present.has(p)) this.cache.delete(p);
     const textMap = new Map<string, string>();
     for (const [p, v] of this.cache) textMap.set(p, v.text);
+    // Each project's hidden layout file (scans skip hidden files) and its link files.
+    const extra = [
+      ...entries.filter((e) => isDetailsFile(e.path)).map((e) => join(dirName(e.path), LAYOUT_FILE)),
+      ...entries.filter((e) => e.path.endsWith(".webloc")).map((e) => e.path),
+    ];
+    if (extra.length) {
+      (await this.storage.readMany(extra)).forEach((t, i) => {
+        if (t !== null && t !== undefined) textMap.set(extra[i], t);
+        else textMap.delete(extra[i]);
+      });
+    }
     this.index.build(entries, textMap);
     this.bump();
   }
@@ -369,7 +463,8 @@ export class LifeStore {
     return this.index.items.get(item.id) ?? item;
   }
 
-  private async saveNow(input: Item, rename: boolean): Promise<Item> {
+  /** `newBoard`: the caller changed the artboard. Otherwise the one on disk is kept, so a stale copy can't undo it. */
+  private async saveNow(input: Item, rename: boolean, newBoard = false): Promise<Item> {
     if (rename && input.module === "courses" && this.index.isCourseFolder(this.index.items.get(input.id) ?? input)) {
       return this.renameCourseFolderNow(input);
     }
@@ -408,10 +503,22 @@ export class LifeStore {
         this.cache.delete(oldPath);
       }
     }
-    if (item.kind === "project") await this.upgradeProjectFile(item);
+    const details = item.kind === "project" && isDetailsFile(item.path);
+    if (details) {
+      const onDisk = this.index.items.get(item.id)?.board ?? [];
+      if (newBoard) await this.saveLayout(dirName(item.path), onDisk, item.board ?? []);
+    }
     await this.writeNote(item.path, serializeItem(item, mod));
+    if (item.module === "projects" && !details) await this.touchProject(item);
     await this.rescanNow();
     return this.index.items.get(item.id) ?? item;
+  }
+
+  /** Editing a page inside a project counts as editing the project ("last edited" in details.md). */
+  private async touchProject(page: Item) {
+    const project = this.index.projectFor(page);
+    if (!project || project.id === page.id || !isDetailsFile(project.path)) return;
+    await this.writeNote(project.path, serializeItem({ ...project, updated: nowStamp() }, this.projectsModule()));
   }
 
   /** Give an item a permanent id (needed before anything can link to it). */
@@ -533,70 +640,11 @@ export class LifeStore {
     return this.index.entries.some((e) => e.path.startsWith(prefix));
   }
 
-  /** Write the chosen Venture sections / Documentation page, if the project doesn't have them yet. */
-  private async writeParts(project: Item, parts: PartKey[] = ALL_PART_KEYS, mainBody?: string) {
-    const mod = this.projectsModule();
-    const dir = dirName(project.path);
-    const rel = dir.slice(mod.folder.length).replace(/^\//, "");
-    const have = new Set(this.index.entries.map((e) => e.path));
-    for (const s of SECTIONS) {
-      if (!parts.includes(s.file)) continue;
-      const path = join(dir, `${s.file}.md`);
-      if (have.has(path)) continue;
-      await this.writeNote(path, serializeItem(this.blankItem(mod.id, "section", s.title, path, s.template, rel), mod));
-    }
-    const docsPath = join(dir, `${DOCS_FILE}.md`);
-    if (parts.includes(DOCS_KEY) && !have.has(docsPath)) {
-      const docs = this.blankItem(mod.id, "docs", "Documentation", docsPath, docsTemplate(today()), rel);
-      await this.writeNote(docsPath, serializeItem(docs, mod));
-    }
-    await this.writeMainNow(project, rel, mainBody);
-  }
-
-  /**
-   * Every project has a details file, `main.md`. If the project has none yet it is made from what the
-   * project already holds (the older Overview text), or from a short template. A plain `main.md` already
-   * in the folder is kept as it is and just marked as the details file. Nothing is deleted.
-   */
-  private async writeMainNow(project: Item, rel: string, mainBody?: string) {
-    const mod = this.projectsModule();
-    const path = join(dirName(project.path), `${MAIN_FILE}.md`);
-    const existing = this.index.byPath.get(path);
-    if (existing) {
-      if (existing.kind !== "main") {
-        const adopted: Item = { ...existing, kind: "main", title: "Main", hasId: true, id: existing.hasId ? existing.id : newId(), updated: nowStamp() };
-        await this.writeNote(path, serializeItem(adopted, mod));
-      }
-      return;
-    }
-    if (this.index.entries.some((e) => e.path === path)) return;
-    const body = mainBody ?? (project.body.trim() ? project.body : MAIN_TEMPLATE);
-    await this.writeNote(path, serializeItem(this.blankItem(mod.id, "main", "Main", path, body, rel), mod));
-  }
-
-  /** Make sure a project has its main.md (older projects get one the first time they open). */
-  async ensureMain(project: Item): Promise<void> {
-    const fresh = this.index.items.get(project.id) ?? project;
-    if (this.index.partsOf(fresh).main) return;
-    return this.run(async () => {
-      const again = this.index.items.get(project.id) ?? fresh;
-      if (this.index.partsOf(again).main) return;
-      const mod = this.projectsModule();
-      const rel = dirName(again.path).slice(mod.folder.length).replace(/^\//, "");
-      await this.writeMainNow(again, rel);
-      await this.rescanNow();
-    });
-  }
-
-  /**
-   * Create a project folder. Every project has a Board; `parts` picks which of
-   * the Overview, Venture sections, Deck and Documentation it also gets.
-   */
+  /** Create a project folder: details.md, and an empty artboard. */
   async createProject(
     title: string,
     parentFolder = "",
     fields: Record<string, unknown> = {},
-    parts: PartKey[] = ALL_PART_KEYS,
   ): Promise<Item> {
     return this.run(async () => {
       const mod = this.projectsModule();
@@ -604,46 +652,20 @@ export class LifeStore {
       const name = uniqueName(safeName(title), "", (n) => this.dirTaken(join(parentDir, n)));
       const dir = join(parentDir, name);
       const rel = dir.slice(mod.folder.length).replace(/^\//, "");
-      const mainBody = parts.includes(OVERVIEW_KEY) ? OVERVIEW_TEMPLATE : MAIN_TEMPLATE;
-      const main = this.blankItem(mod.id, "project", title.trim() || name, join(dir, projectFile(name)), "", rel);
-      main.fields = { Status: "Idea", ...fields };
-      await this.writeNote(main.path, serializeItem(main, mod));
-      this.index.entries.push({ path: main.path, mtime: Date.now(), size: 0 });
-      await this.writeParts(main, parts, mainBody);
+      const project = this.blankItem(mod.id, "project", title.trim() || name, join(dir, DETAILS_FILE), "", rel);
+      project.body = DETAILS_TEMPLATE;
+      project.fields = { Status: "Idea", ...fields };
+      await this.writeNote(project.path, serializeItem(project, mod));
+      this.index.entries.push({ path: project.path, mtime: Date.now(), size: 0 });
       await this.rescanNow();
-      return this.index.items.get(main.id) ?? main;
-    });
-  }
-
-  async addMissingSections(project: Item): Promise<void> {
-    return this.run(async () => {
-      await this.writeParts(project);
-      await this.rescanNow();
-    });
-  }
-
-  /** Add one part (Overview, a Venture section, Deck or Documentation) to an existing project. */
-  async addPart(project: Item, part: PartKey): Promise<void> {
-    if (part === OVERVIEW_KEY) {
-      const fresh = this.index.items.get(project.id) ?? project;
-      // The lean canvas goes into main.md (an older project without one keeps it in its own text).
-      const target = this.index.partsOf(fresh).main ?? fresh;
-      if (hasLeanCanvas(target.body)) return;
-      const body = target.body.trim() ? `${target.body.trim()}\n\n${OVERVIEW_TEMPLATE}` : OVERVIEW_TEMPLATE;
-      await this.saveItem({ ...target, body });
-      return;
-    }
-    return this.run(async () => {
-      await this.writeParts(project, [part]);
-      await this.rescanNow();
+      return this.index.items.get(project.id) ?? project;
     });
   }
 
   // ---------- the Board ----------
-  /** Save the Board's cards (positions, text) into the project note. */
+  /** Save the artboard's cards: positions, and what's typed on them. */
   async saveBoard(project: Item, board: BoardCard[]): Promise<Item> {
-    const fresh = this.index.items.get(project.id) ?? project;
-    return this.saveItem({ ...fresh, board });
+    return this.run(() => this.saveNow({ ...(this.index.items.get(project.id) ?? project), board }, false, true));
   }
 
   /**
@@ -666,7 +688,7 @@ export class LifeStore {
         board.push({ id: newId(), type: "file", file: name, x: Math.round(at.x + (n % 3) * 280), y: Math.round(at.y + Math.floor(n / 3) * 240), w: 260 });
         n++;
       }
-      return this.saveNow({ ...fresh, files, board }, false);
+      return this.saveNow({ ...fresh, files, board }, false, true);
     });
   }
 
@@ -679,7 +701,7 @@ export class LifeStore {
       await this.storage.write(join(dir, name), `# ${stripExt(name)}\n\n`);
       this.index.entries.push({ path: join(dir, name), mtime: Date.now(), size: 0 });
       const board = [...(fresh.board ?? []), { id: newId(), type: "file" as const, file: name, x: Math.round(at.x), y: Math.round(at.y), w: 300 }];
-      return this.saveNow({ ...fresh, files: [...fresh.files, name], board }, false);
+      return this.saveNow({ ...fresh, files: [...fresh.files, name], board }, false, true);
     });
   }
 
@@ -1021,18 +1043,18 @@ export class LifeStore {
       }
       // Arrows that joined this card go with it.
       const board = (fresh.board ?? []).filter((c) => c.id !== card.id && !(c.type === "arrow" && (c.from === card.id || c.to === card.id)));
-      return this.saveNow({ ...fresh, files, board }, false);
+      return this.saveNow({ ...fresh, files, board }, false, true);
     });
   }
 
-  /** Add a module's documentation page (its own build log) inside a project. */
+  /** Add a module's documentation page inside a project. */
   async addModulePage(project: Item, title: string, appId?: string): Promise<Item> {
     return this.run(async () => {
       const mod = this.projectsModule();
       const dir = join(dirName(project.path), MODULES_FOLDER);
       const path = join(dir, uniqueName(safeName(title), ".md", this.taken(dir)));
       const rel = dir.slice(mod.folder.length).replace(/^\//, "");
-      const page = this.blankItem(mod.id, "module", title.trim() || "Untitled", path, moduleTemplate(today()), rel);
+      const page = this.blankItem(mod.id, "module", title.trim() || "Untitled", path, moduleTemplate(), rel);
       if (appId) page.fields = { App: appId };
       await this.writeNote(path, serializeItem(page, mod));
       await this.rescanNow();
@@ -1055,16 +1077,10 @@ export class LifeStore {
         newDir = join(parentDir, name);
         await this.storage.renameDir(oldDir, newDir);
       }
-      let path = join(newDir, fileName(project.path));
-      const wanted = join(newDir, projectFile(name));
-      if (path !== wanted) {
-        await this.storage.move(path, wanted);
-        path = wanted;
-      }
-      await this.trashOldBoard(newDir);
+      const path = join(newDir, fileName(project.path));
       for (const p of [...this.cache.keys()]) if (p.startsWith(oldDir + "/")) this.cache.delete(p);
       const rel = newDir.slice(mod.folder.length).replace(/^\//, "");
-      const saved: Item = { ...project, title: title.trim() || name, path, folder: rel, updated: nowStamp() };
+      const saved: Item = { ...(this.index.items.get(project.id) ?? project), title: title.trim() || name, path, folder: rel, updated: nowStamp() };
       await this.writeNote(path, serializeItem(saved, mod));
       await this.rescanNow();
       return this.index.items.get(project.id) ?? saved;
@@ -1083,22 +1099,23 @@ export class LifeStore {
         const mod = this.projectsModule();
         const main: Item = { ...note, kind: "project", hasId: true, id: note.hasId ? note.id : newId(), updated: nowStamp() };
         main.fields = { Status: "Idea", ...note.fields };
-        main.body = note.body.trim() ? `${note.body.trim()}\n\n${OVERVIEW_TEMPLATE}` : OVERVIEW_TEMPLATE;
+        main.body = note.body.trim() ? note.body : DETAILS_TEMPLATE;
         main.folder = dir.slice(mod.folder.length).replace(/^\//, "");
-        const newPath = join(dir, projectFile(fileName(dir)));
-        await this.storage.move(note.path, newPath);
-        this.cache.delete(note.path);
+        const newPath = join(dir, DETAILS_FILE);
+        if (newPath !== note.path) {
+          await this.storage.move(note.path, newPath);
+          this.cache.delete(note.path);
+        }
         main.path = newPath;
         await this.writeNote(main.path, serializeItem(main, mod));
-        await this.writeParts(main);
         await this.rescanNow();
         return this.index.items.get(main.id) ?? main;
       });
     }
     const project = await this.createProject(note.title, note.folder, note.fields);
-    const mainNote = this.index.partsOf(project).main;
-    if (mainNote && note.body.trim()) await this.saveItem({ ...mainNote, body: `${note.body.trim()}\n\n${mainNote.body}` });
-    const saved = await this.saveItem({ ...(this.index.items.get(project.id) ?? project), tags: note.tags, links: note.links });
+    const made = this.index.items.get(project.id) ?? project;
+    const body = note.body.trim() ? `${note.body.trim()}\n\n${made.body}` : made.body;
+    const saved = await this.saveItem({ ...made, body, tags: note.tags, links: note.links });
     await this.deleteItem(this.index.byPath.get(note.path) ?? note);
     return this.index.items.get(saved.id) ?? saved;
   }
@@ -1114,19 +1131,6 @@ export class LifeStore {
     });
   }
 
-  /** Write a note and make sure the next scan rereads it. */
-  /** Older projects: the note was "<Name>.md" with the Board in projectboard.lifeos. Make it one "<name>.lifeos" file. */
-  private async upgradeProjectFile(project: Item) {
-    const dir = dirName(project.path);
-    if (!project.path.endsWith(".lifeos")) {
-      const newPath = join(dir, uniqueName(stripExt(projectFile(fileName(dir))), ".lifeos", this.taken(dir, project.path)));
-      await this.storage.move(project.path, newPath);
-      this.cache.delete(project.path);
-      project.path = newPath;
-    }
-    await this.trashOldBoard(dir);
-  }
-
   private async trashOldBoard(dir: string) {
     const old = join(dir, BOARD_FILE);
     if (!(await this.storage.exists(old))) return;
@@ -1135,6 +1139,7 @@ export class LifeStore {
     this.cache.delete(old);
   }
 
+  /** Write a note and make sure the next scan rereads it. */
   private async writeNote(path: string, text: string) {
     await this.storage.write(path, text);
     this.cache.delete(path);

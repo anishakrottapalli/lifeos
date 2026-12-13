@@ -72,12 +72,6 @@ export function isBoardFile(path: string): boolean {
   return path === BOARD_FILE || path.endsWith("/" + BOARD_FILE);
 }
 
-/** A project's own file: its name in lowercase with no spaces, e.g. "ventureideationsystem.lifeos". */
-export function projectFile(name: string): string {
-  const slug = name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  return `${slug || "project"}.lifeos`;
-}
-
 /** Notes are Markdown files (.md) and project files (.lifeos). */
 export function isNote(path: string): boolean {
   const p = path.toLowerCase();

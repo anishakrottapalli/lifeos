@@ -9,7 +9,7 @@ import { ProgramView } from "./ProgramView";
 import { ItemView } from "./ItemView";
 import { SettingsView } from "./SettingsView";
 import { SearchPalette } from "./SearchPalette";
-import { Icon } from "./icons";
+import { FindPill } from "./FindPill";
 import { ProjectView } from "./ProjectView";
 import { ProjectsView } from "./ProjectsView";
 
@@ -49,8 +49,14 @@ export function App() {
       }
       if (e.key === "Escape") setSearchOpen(false);
     };
+    // Screens that draw their own Find button ask for search with this.
+    const onSearch = () => setSearchOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("open-search", onSearch);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("open-search", onSearch);
+    };
   }, [toggleSidebar]);
 
   // Anything inside a project (its Overview, sections, module pages) opens in the project layout.
@@ -74,20 +80,22 @@ export function App() {
     return <div className="center-screen muted">Opening your LifeOS folder…</div>;
   }
 
+  // A project's artboard has its own top row (trail and Find) and fills the window.
+  const shown = route.view === "item" ? store.index.items.get(route.id) : undefined;
+  const boardScreen = route.view === "item" && route.page !== "details" && !!shown && store.index.projectFor(shown)?.id === shown.id;
+
   return (
     <div className="app">
       <Sidebar route={route} go={go} collapsed={collapsed} toggle={toggleSidebar} />
-      <main className="main">
+      <main className={`main ${boardScreen ? "board-screen" : ""}`}>
         {store.storage.kind === "memory" && (
           <div className="preview-banner">Preview mode: sample data in memory. In the Mac app, this is your real LifeOS folder.</div>
         )}
-        <div className="topbar">
-          <button className="find-pill" onClick={() => setSearchOpen(true)} title="Search every app">
-            <Icon id="search" size={18} />
-            <span className="grow">Find</span>
-            <kbd>⌘K</kbd>
-          </button>
-        </div>
+        {!boardScreen && (
+          <div className="topbar">
+            <FindPill />
+          </div>
+        )}
         {route.view === "home" && <Home go={go} />}
         {route.view === "module" &&
           (route.id === "projects" ? <ProjectsView go={go} /> : route.id === "journal" ? <JournalList go={go} /> : (SHOW_APP_LISTS || LIST_APPS.has(route.id) ? <ModuleView key={route.id} moduleId={route.id} go={go} /> : <BlankApp key={route.id} moduleId={route.id} />))}

@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import type { Item } from "../core/types";
 import { useStore, type Route } from "./hooks";
 import { FieldInput, ItemView } from "./ItemView";
+import { FindPill } from "./FindPill";
 import { Board, projectPages } from "./Board";
 import { dirName, extName } from "../core/paths";
-import { VENTURE_PART_KEYS, OVERVIEW_KEY, hasLeanCanvas } from "../core/projects";
 
 const IMAGE = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"];
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm"];
@@ -38,34 +37,15 @@ export function ProjectView({
   }
   const onBoard = selectedId === project.id && !details;
   const selectedKind = store.index.items.get(selectedId)?.kind;
-  const isPlainPage = selectedKind === "main" || selectedKind === "section" || selectedKind === "docs";
+  const isPlainPage = (selectedKind === "project" && details) || selectedKind === "section" || selectedKind === "docs";
   const pages = projectPages(store.index, project);
-
-  // Every project has a main.md (its details file); older projects get one the first time they open.
-  useEffect(() => {
-    store.ensureMain(project).catch(() => {});
-  }, [store, project.id]);
 
   /** Select something on the artboard (going back to the artboard first if a page is open). */
   function showOnBoard(key: string) {
     if (!onBoard) go({ view: "item", id: project.id });
     setTimeout(() => window.dispatchEvent(new CustomEvent("board-select", { detail: key })), onBoard ? 0 : 200);
   }
-  // The Venture Ideation System is added from here after the project exists (not when it is created).
-  const haveSections = new Set(parts.sections.map((s) => s.path.split("/").pop()!.replace(/\.md$/, "")));
-  const missingVenture = VENTURE_PART_KEYS.filter((k) =>
-    k === OVERVIEW_KEY ? !hasLeanCanvas(parts.main ? parts.main.body : project.body) : !haveSections.has(k),
-  );
-  const [addingVenture, setAddingVenture] = useState(false);
-  async function addVenture() {
-    setAddingVenture(true);
-    try {
-      for (const k of missingVenture) await store.addPart(store.index.items.get(project.id) ?? project, k);
-    } finally {
-      setAddingVenture(false);
-    }
-  }
-  const textCards = (project.board ?? []).filter((c) => c.type === "text" || c.type === "embed" || c.type === "section");
+  const textCards = (project.board ?? []).filter((c) => c.type === "text" || c.type === "sticky" || c.type === "shape" || c.type === "embed" || c.type === "section");
 
   const navItem = (i: Item, label: string) => (
     <button key={i.id} className={`nav-item ${selectedId === i.id ? "active" : ""}`} onClick={() => go({ view: "item", id: i.id })}>
@@ -73,46 +53,77 @@ export function ProjectView({
     </button>
   );
 
-  return (
-    <div className="project">
-      <aside className="project-nav">
-        <div className="crumbs small">
-          <button className="link" onClick={() => go({ view: "module", id: "projects" })}>
-            Projects
+  /** Projects › parent projects (› this one, on the artboard screen). */
+  const crumbTrail = (here: boolean) => (
+    <nav className="crumbs small" aria-label="Where you are">
+      <button className="link" onClick={() => go({ view: "module", id: "projects" })}>
+        Projects
+      </button>
+      {parents.map((p) => (
+        <span key={p.id} className="crumb-step">
+          <span aria-hidden="true">›</span>
+          <button className="link" onClick={() => go({ view: "item", id: p.id })}>
+            {p.title}
           </button>
-          {parents.map((p) => (
-            <span key={p.id} className="crumb-step">
-              <span aria-hidden="true">›</span>
-              <button className="link" onClick={() => go({ view: "item", id: p.id })}>
-                {p.title}
-              </button>
-            </span>
-          ))}
-        </div>
-        <input
-          className="project-title project-title-input"
-          key={project.title}
-          defaultValue={project.title}
-          aria-label="Project name"
-          onBlur={async (e) => {
-            const t = e.target.value.trim();
-            const o = store.index.items.get(project.id) ?? project;
-            if (t && t !== o.title) await store.moveProject({ ...o, title: t }, t, dirName(o.folder));
-          }}
-        />
-        <div className="project-settings">
-          {(store.module("projects")?.fields ?? []).map((f) => (
-            <FieldInput
-              key={f.key}
-              def={f}
-              value={project.fields[f.key]}
-              onChange={(v) => {
-                const o = store.index.items.get(project.id) ?? project;
-                store.saveItem({ ...o, fields: { ...o.fields, [f.key]: v } });
-              }}
-            />
-          ))}
-        </div>
+        </span>
+      ))}
+      {here && (
+        <span className="crumb-step">
+          <span aria-hidden="true">›</span>
+          <span className="crumb-here">{project.title}</span>
+        </span>
+      )}
+    </nav>
+  );
+  const nameInput = (
+    <input
+      className="project-title project-title-input"
+      key={project.title}
+      defaultValue={project.title}
+      aria-label="Project name"
+      onBlur={async (e) => {
+        const t = e.target.value.trim();
+        const o = store.index.items.get(project.id) ?? project;
+        if (t && t !== o.title) await store.moveProject({ ...o, title: t }, t, dirName(o.folder));
+      }}
+    />
+  );
+  const fields = (store.module("projects")?.fields ?? []).map((f) => (
+          <FieldInput
+            key={f.key}
+            def={f}
+            value={project.fields[f.key]}
+            onChange={(v) => {
+              const o = store.index.items.get(project.id) ?? project;
+              store.saveItem({ ...o, fields: { ...o.fields, [f.key]: v } });
+            }}
+          />
+        ));
+
+  return (
+    <div className={`project ${onBoard ? "project-screen" : ""}`}>
+      {onBoard && (
+        <>
+          <div className="ps-top">
+            {crumbTrail(true)}
+            <FindPill />
+          </div>
+          <header className="ps-title">{nameInput}</header>
+          <div className="ps-details" role="toolbar" aria-label="Project details">
+            {fields}
+            <button onClick={() => store.storage.reveal(dirName(project.path))}>Show in Finder</button>
+          </div>
+        </>
+      )}
+      <div className="ps-body">
+      <aside className="project-nav">
+        {!onBoard && (
+          <>
+            {crumbTrail(false)}
+            {nameInput}
+            <div className="project-settings">{fields}</div>
+          </>
+        )}
 
         <button className={`nav-item ${onBoard ? "active" : ""}`} onClick={() => go({ view: "item", id: project.id })}>
           <span className="nav-label">Artboard</span>
@@ -143,18 +154,12 @@ export function ProjectView({
             {textCards.map((c) => (
               <button key={"t:" + c.id} className="nav-item" onClick={() => showOnBoard("t:" + c.id)} title="Show on the artboard">
                 <span className="nav-icon">
-                  <MiniIcon d={c.type === "embed" ? "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1 M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" : c.type === "section" ? "M4 6h5 M4 6v12h16V6h-7 M4 6h16" : "M5 6h14 M12 6v13 M9 19h6"} />
+                  <MiniIcon d={c.type === "embed" ? "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1 M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" : c.type === "section" ? "M4 6h5 M4 6v12h16V6h-7 M4 6h16" : c.type === "sticky" ? "M5 5h14v9l-5 5H5z M19 14h-5v5" : c.type === "shape" ? "M4 6h16v12H4z" : "M5 6h14 M12 6v13 M9 19h6"} />
                 </span>
-                <span className="nav-label">{(c.text ?? "").trim().split("\n")[0].slice(0, 40) || (c.type === "section" ? "Section" : "Text")}</span>
+                <span className="nav-label">{(c.text ?? "").trim().split("\n")[0].slice(0, 40) || ({ section: "Section", sticky: "Sticky note", shape: c.shape === "ellipse" ? "Circle" : "Rectangle" } as Record<string, string>)[c.type] || "Text"}</span>
               </button>
             ))}
           </>
-        )}
-
-        {missingVenture.length > 0 && (
-          <button className="nav-item" disabled={addingVenture} onClick={addVenture} title="Adds the Overview (lean canvas), Market Research, Customer Development, UI/UX, Planning, Marketing, Operations, Funding, Financials and a Deck">
-            <span className="nav-label">{addingVenture ? "Adding…" : "+ Add the Venture Ideation System"}</span>
-          </button>
         )}
 
         {parts.notes.length > 0 && (
@@ -190,7 +195,7 @@ export function ProjectView({
           </>
         )}
       </div>
-
+      </div>
     </div>
   );
 }
