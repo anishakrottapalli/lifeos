@@ -10,6 +10,7 @@ import { ItemView } from "./ItemView";
 import { SettingsView } from "./SettingsView";
 import { SearchPalette } from "./SearchPalette";
 import { FindPill } from "./FindPill";
+import { DEFAULT_COLOR, isLight } from "../core/colors";
 import { ProjectView } from "./ProjectView";
 import { ProjectsView } from "./ProjectsView";
 
@@ -39,7 +40,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setSearchOpen((o) => !o);
       }
@@ -84,10 +85,16 @@ export function App() {
   const shown = route.view === "item" ? store.index.items.get(route.id) : undefined;
   const boardScreen = route.view === "item" && route.page !== "details" && !!shown && store.index.projectFor(shown)?.id === shown.id;
 
+  // Which app's page this is, for its background colour.
+  const module =
+    route.view === "module" ? route.id : route.view === "program" ? "courses" : route.view === "item" ? shown?.module : undefined;
+  const appId = module ? store.index.hostId(module) : route.view === "settings" ? "settings" : "home";
+  const color = store.colors[appId] ?? DEFAULT_COLOR;
+
   return (
     <div className="app">
       <Sidebar route={route} go={go} collapsed={collapsed} toggle={toggleSidebar} />
-      <main className={`main ${boardScreen ? "board-screen" : ""}`}>
+      <main className={`main ${boardScreen ? "board-screen" : ""} ${isLight(color) ? "light" : ""}`} style={{ "--app-bg": color } as React.CSSProperties}>
         {store.storage.kind === "memory" && (
           <div className="preview-banner">Preview mode: sample data in memory. In the Mac app, this is your real LifeOS folder.</div>
         )}

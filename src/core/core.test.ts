@@ -1,3 +1,4 @@
+import { DEFAULT_COLOR, isLight, parseColors } from "./colors";
 import { describe, expect, it } from "vitest";
 import { MemoryStorage } from "./storage-memory";
 import { LifeStore } from "./store";
@@ -980,5 +981,23 @@ describe("moving the old folders to the new layout when LifeOS opens", () => {
     expect(mem.files.get("Life/Plan/Goal.md")?.text).toContain("Body of Goal");
     expect(mem.files.has("Life (old)/Plan/Goal.md")).toBe(false);
     expect(store.moveLog.some((l) => l.includes("could not move") && l.includes("disk trouble"))).toBe(true);
+  });
+});
+
+describe("page colours", () => {
+  it("are saved per app in .lifeos and the default is not written down", async () => {
+    const { mem, store } = await fresh();
+    await store.setColor("journal", "#f7f3e8");
+    expect(parseColors(mem.files.get(".lifeos/colors.json")!.text)).toEqual({ journal: "#f7f3e8" });
+    await store.setColor("journal", DEFAULT_COLOR);
+    expect(store.colors).toEqual({});
+  });
+
+  it("know which colours need dark writing, and ignore nonsense in the file", () => {
+    expect(isLight("#ffffff")).toBe(true);
+    expect(isLight(DEFAULT_COLOR)).toBe(false);
+    expect(isLight("#101a2e")).toBe(false);
+    expect(parseColors('{"a":"red; }","b":"#000000"}')).toEqual({ b: "#000000" });
+    expect(parseColors("broken")).toEqual({});
   });
 });
