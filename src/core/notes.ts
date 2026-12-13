@@ -78,11 +78,13 @@ function asBoard(v: unknown): BoardCard[] | undefined {
     if (!c || typeof c !== "object") continue;
     const o = c as Record<string, unknown>;
     const type = asString(o.type);
-    if (!["text", "file", "page", "section", "embed", "arrow"].includes(type)) continue;
+    if (!["text", "file", "page", "section", "embed", "arrow", "shape", "sticky"].includes(type)) continue;
     const card: BoardCard = { id: asString(o.id) || `c${out.length}`, type: type as BoardCard["type"], x: asNumber(o.x), y: asNumber(o.y) };
     if (o.w !== undefined) card.w = asNumber(o.w, 240);
     if (o.h !== undefined) card.h = asNumber(o.h, 200);
-    if (type === "text" || type === "section" || type === "embed") card.text = asString(o.text);
+    if (["text", "section", "embed", "shape", "sticky"].includes(type)) card.text = asString(o.text);
+    if (type === "shape") card.shape = asString(o.shape) === "ellipse" ? "ellipse" : "rect";
+    if (o.color !== undefined) card.color = asString(o.color);
     if (type === "embed") {
       card.url = asString(o.url);
       const e = asString(o.embed);

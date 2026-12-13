@@ -405,6 +405,21 @@ describe("Board: sections, link cards and arrows", () => {
   });
 });
 
+describe("Board: shapes and sticky notes", () => {
+  it("are saved with their colour and words, including positions left of or above the start", async () => {
+    const { store } = await fresh();
+    const p = await store.createProject("Font", "", {}, []);
+    await store.saveBoard(p, [
+      { id: "s1", type: "shape" as const, shape: "ellipse" as const, color: "blue", text: "Hub", x: -300, y: -40, w: 140, h: 140 },
+      { id: "n1", type: "sticky" as const, color: "yellow", text: "Try this", x: 20, y: 30, w: 200, h: 200 },
+    ]);
+    await store.rescan();
+    const back = store.index.items.get(p.id)!.board!;
+    expect(back[0]).toMatchObject({ type: "shape", shape: "ellipse", color: "blue", text: "Hub", x: -300, y: -40, w: 140, h: 140 });
+    expect(back[1]).toMatchObject({ type: "sticky", color: "yellow", text: "Try this" });
+  });
+});
+
 describe("older projects", () => {
   it("move to one .lifeos file, taking the Board from projectboard.lifeos", async () => {
     const { mem, store } = await fresh();

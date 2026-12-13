@@ -53,9 +53,14 @@ export interface BoardCard {
   /**
    * text: a note card · file: a picture, video or other file in the project folder · page: a section/page of the project ·
    * section: a labelled area that groups cards (its label is `text`) · embed: a link card (a Claude artifact or chat, or any web link) ·
-   * arrow: a line from the card `from` to the card `to`
+   * arrow: a line from the card `from` to the card `to` ·
+   * shape: a rectangle or ellipse (`shape`) with optional words in it · sticky: a sticky note
    */
-  type: "text" | "file" | "page" | "section" | "embed" | "arrow";
+  type: "text" | "file" | "page" | "section" | "embed" | "arrow" | "shape" | "sticky";
+  /** For shapes: what is drawn. */
+  shape?: "rect" | "ellipse";
+  /** For shapes, stickies and sections: a colour name (yellow, pink, blue, green, violet, gray). */
+  color?: string;
   x: number;
   y: number;
   /** Width in px (height grows with the content). */
@@ -65,7 +70,7 @@ export interface BoardCard {
   file?: string;
   /** For page cards: the page's id, or "overview" for the project's own Overview. */
   page?: string;
-  /** Height in px, for sections (other cards grow with their content). */
+  /** Height in px, for sections, shapes and stickies (other cards grow with their content). */
   h?: number;
   /** For embed cards: the web address, and what it is (its title is `text`). */
   url?: string;

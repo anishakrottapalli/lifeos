@@ -65,7 +65,7 @@ export function ProjectView({
       setAddingVenture(false);
     }
   }
-  const textCards = (project.board ?? []).filter((c) => c.type === "text" || c.type === "embed" || c.type === "section");
+  const textCards = (project.board ?? []).filter((c) => c.type === "text" || c.type === "sticky" || c.type === "shape" || c.type === "embed" || c.type === "section");
 
   const navItem = (i: Item, label: string) => (
     <button key={i.id} className={`nav-item ${selectedId === i.id ? "active" : ""}`} onClick={() => go({ view: "item", id: i.id })}>
@@ -143,9 +143,9 @@ export function ProjectView({
             {textCards.map((c) => (
               <button key={"t:" + c.id} className="nav-item" onClick={() => showOnBoard("t:" + c.id)} title="Show on the artboard">
                 <span className="nav-icon">
-                  <MiniIcon d={c.type === "embed" ? "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1 M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" : c.type === "section" ? "M4 6h5 M4 6v12h16V6h-7 M4 6h16" : "M5 6h14 M12 6v13 M9 19h6"} />
+                  <MiniIcon d={c.type === "embed" ? "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1 M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" : c.type === "section" ? "M4 6h5 M4 6v12h16V6h-7 M4 6h16" : c.type === "sticky" ? "M5 5h14v9l-5 5H5z M19 14h-5v5" : c.type === "shape" ? "M4 6h16v12H4z" : "M5 6h14 M12 6v13 M9 19h6"} />
                 </span>
-                <span className="nav-label">{(c.text ?? "").trim().split("\n")[0].slice(0, 40) || (c.type === "section" ? "Section" : "Text")}</span>
+                <span className="nav-label">{(c.text ?? "").trim().split("\n")[0].slice(0, 40) || ({ section: "Section", sticky: "Sticky note", shape: c.shape === "ellipse" ? "Circle" : "Rectangle" } as Record<string, string>)[c.type] || "Text"}</span>
               </button>
             ))}
           </>
