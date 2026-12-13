@@ -3,6 +3,7 @@
 
 import type { Entry, Item, ModuleDef } from "./types";
 import { BOARD_FILE, dirName, fileName, isBoardFile, isNote, join, stripExt } from "./paths";
+import { LAYOUT_FILE, cardWords, isDetailsFile, parseLayout, weblocUrl } from "./projectFiles";
 import { parseBoardFile, parseItem } from "./notes";
 
 export interface Backlink {
@@ -58,18 +59,42 @@ export class LifeIndex {
       this.items.set(item.id, item);
       this.byPath.set(item.path, item);
     }
+    this.readLayouts(noteText);
     this.buildBacklinks();
     this.projectByDir.clear();
     for (const i of this.items.values()) {
       if (i.kind === "project") {
         this.projectByDir.set(dirName(i.path), i);
         // Older projects (still a .md file) kept their Board in projectboard.lifeos.
-        if (!i.path.endsWith(".lifeos")) {
+        if (!i.path.endsWith(".lifeos") && !isDetailsFile(i.path)) {
           const text = noteText.get(join(dirName(i.path), BOARD_FILE));
           const board = text === undefined ? undefined : parseBoardFile(text);
           if (board) i.board = board;
         }
       }
+    }
+  }
+
+  /** Each project's artboard: the layout from .board.json, with every card's words read from its own file. */
+  private readLayouts(noteText: Map<string, string>) {
+    for (const project of [...this.items.values()]) {
+      if (project.kind !== "project" || !isDetailsFile(project.path)) continue;
+      const dir = dirName(project.path);
+      const layout = parseLayout(noteText.get(join(dir, LAYOUT_FILE)) ?? "");
+      if (!layout) continue;
+      project.board = layout.flatMap((card) => {
+        if (!card.source) return [card];
+        const path = join(dir, card.source);
+        const file = noteText.get(path);
+        if (file === undefined) return []; // taken away in Finder
+        // The card shows this file, so it isn't also listed as a note of its own.
+        const note = this.byPath.get(path);
+        if (note && !note.kind) {
+          this.items.delete(note.id);
+          this.byPath.delete(path);
+        }
+        return [card.type === "embed" ? { ...card, url: weblocUrl(file) ?? card.url } : { ...card, text: cardWords(file) }];
+      });
     }
   }
 
@@ -108,7 +133,6 @@ export class LifeIndex {
     const subprojects: Item[] = [];
     const notes: Item[] = [];
     let docs: Item | undefined;
-    let main: Item | undefined;
     for (const i of this.items.values()) {
       if (i.id === project.id || i.module !== project.module) continue;
       if (i.kind === "project") {
@@ -117,7 +141,6 @@ export class LifeIndex {
       }
       if (this.projectFor(i)?.id !== project.id) continue;
       if (i.kind === "section") sections.push(i);
-      else if (i.kind === "main" && !main) main = i;
       else if (i.kind === "docs" && !docs) docs = i;
       else if (i.kind === "module") modules.push(i);
       else notes.push(i);
@@ -127,7 +150,7 @@ export class LifeIndex {
     modules.sort((a, b) => a.title.localeCompare(b.title));
     subprojects.sort((a, b) => a.title.localeCompare(b.title));
     notes.sort((a, b) => a.title.localeCompare(b.title));
-    return { sections, docs, main, modules, subprojects, notes };
+    return { sections, docs, modules, subprojects, notes };
   }
 
   /** Plain notes in Projects that aren't part of any project (e.g. made before projects had folders). */
@@ -392,6 +415,7 @@ export class LifeIndex {
     const owned = new Set<string>();
     for (const i of this.items.values()) {
       for (const f of i.files) claimed.add(join(dirName(i.path), f));
+      for (const c of i.board ?? []) if (c.source) claimed.add(join(dirName(i.path), c.source));
       if (this.isCourseFolder(i)) owned.add(dirName(i.path));
     }
     return this.entries.filter(

@@ -181,27 +181,21 @@ describe("notes preview", () => {
 });
 
 describe("projects", () => {
-  it("creates a project folder with Overview, Venture sections, Deck and Documentation", async () => {
+  it("creates a project folder holding just details.md", async () => {
     const { mem, store } = await fresh();
     const p = await store.createProject("LifeOS", "My Business/Software");
     expect(p.kind).toBe("project");
-    expect(p.path).toBe("Projects/My Business/Software/LifeOS/lifeos.lifeos");
-    const parts = store.index.partsOf(p);
-    expect(parts.sections.map((s) => s.title)).toEqual([
-      "Market Research", "Customer Development", "UI/UX", "Planning", "Marketing", "Operations", "Funding", "Financials", "Deck",
-    ]);
-    expect(parts.docs?.title).toBe("Documentation");
-    expect(mem.files.get("Projects/My Business/Software/LifeOS/main.md")?.text).toContain("Lean canvas"); // the details file
+    expect(p.path).toBe("Projects/My Business/Software/LifeOS/details.md");
+    expect([...mem.files.keys()].filter((k) => k.startsWith("Projects/"))).toEqual([p.path]);
   });
 
-  it("module pages live inside the project and don't get Venture sections", async () => {
+  it("module pages live inside the project", async () => {
     const { store } = await fresh();
     const p = await store.createProject("LifeOS");
     const journal = await store.addModulePage(p, "Journal", "journal");
     expect(journal.path).toBe("Projects/LifeOS/Modules/Journal.md");
     expect(journal.kind).toBe("module");
     expect(store.index.partsOf(p).modules.map((m) => m.title)).toEqual(["Journal"]);
-    expect(store.index.partsOf(p).sections).toHaveLength(9);
     expect(store.index.docsForApp("journal")?.id).toBe(journal.id);
   });
 
@@ -211,8 +205,6 @@ describe("projects", () => {
     const app = await store.createProject("Job Networking App", "My Business/Software");
     expect(store.index.parentProject(app)?.id).toBe(biz.id);
     expect(store.index.partsOf(biz).subprojects.map((s) => s.title)).toEqual(["Job Networking App"]);
-    // The sub-project's sections belong to it, not to the parent.
-    expect(store.index.partsOf(biz).sections).toHaveLength(9);
   });
 
   it("renaming or moving a project moves its whole folder", async () => {
@@ -220,21 +212,10 @@ describe("projects", () => {
     const p = await store.createProject("Life OS");
     await store.addModulePage(p, "Recipes", "recipes");
     const moved = await store.moveProject(p, "LifeOS", "My Business/Software");
-    expect(moved.path).toBe("Projects/My Business/Software/LifeOS/lifeos.lifeos");
+    expect(moved.path).toBe("Projects/My Business/Software/LifeOS/details.md");
     expect(mem.files.has("Projects/My Business/Software/LifeOS/Modules/Recipes.md")).toBe(true);
     expect([...mem.files.keys()].some((k) => k.startsWith("Projects/Life OS/"))).toBe(false);
     expect(store.index.partsOf(moved).modules).toHaveLength(1);
-  });
-
-  it("restores missing sections without touching existing ones", async () => {
-    const { mem, store } = await fresh();
-    const p = await store.createProject("Verzuz", "Personal");
-    mem.files.delete("Projects/Personal/Verzuz/06 Marketing.md");
-    await mem.write("Projects/Personal/Verzuz/02 Market Research.md", "my own notes");
-    await store.rescan();
-    await store.addMissingSections(p);
-    expect(mem.files.has("Projects/Personal/Verzuz/06 Marketing.md")).toBe(true);
-    expect(mem.files.get("Projects/Personal/Verzuz/02 Market Research.md")?.text).toBe("my own notes");
   });
 
   it("deletes a whole project into the trash", async () => {
@@ -246,21 +227,13 @@ describe("projects", () => {
   });
 });
 
-import { addLogEntry } from "../ui/ItemView";
-describe("build log", () => {
-  it("adds today's entry above the newest one, once", () => {
-    const body = "Intro.\n\n## 2026-11-09\n\n- Started.\n";
-    const once = addLogEntry(body, "2026-11-10", "##");
-    expect(once.indexOf("## 2026-11-10")).toBeLessThan(once.indexOf("## 2026-11-09"));
-    expect(addLogEntry(once, "2026-11-10", "##")).toBe(once);
-  });
-  it("goes under 'Build log' on a module page with no entries", () => {
-    const out = addLogEntry("## What it does\n\n## Build log\n", "2026-11-10", "###");
-    expect(out).toMatch(/## Build log\n\n### 2026-11-10/);
-  });
+describe("project pages made earlier", () => {
   it("section and Documentation pages keep their file names when saved", async () => {
-    const { store } = await fresh();
+    const { mem, store } = await fresh();
     const p = await store.createProject("LifeOS");
+    mem.dropFile("Projects/LifeOS/02 Market Research.md", "---\nkind: section\ntitle: Market Research\n---\nmine");
+    mem.dropFile("Projects/LifeOS/Documentation.md", "---\nkind: docs\ntitle: Documentation\n---\nlog");
+    await store.rescan();
     const market = store.index.partsOf(p).sections.find((s) => s.title === "Market Research")!;
     const saved = await store.saveItem({ ...market, body: "notes" }, { rename: false });
     expect(saved.path).toBe(market.path);
@@ -274,10 +247,9 @@ describe("older project notes", () => {
     await store.saveItem({ ...old, body: "My redesign notes" });
     expect(store.index.looseProjectNotes().map((n) => n.title)).toEqual(["Verzuz"]);
     const p = await store.convertToProject(store.index.looseProjectNotes()[0]);
-    expect(p.path).toBe("Projects/Personal/Verzuz/verzuz.lifeos");
-    expect(store.index.partsOf(p).main?.body).toContain("My redesign notes");
+    expect(p.path).toBe("Projects/Personal/Verzuz/details.md");
+    expect(p.body).toContain("My redesign notes");
     expect(store.index.looseProjectNotes()).toHaveLength(0);
-    expect(store.index.partsOf(p).sections).toHaveLength(9);
   });
 });
 
@@ -288,11 +260,11 @@ describe("turning notes into projects in place", () => {
     mem.dropFile("Projects/My Business/Software/LifeOS.md", "---\ntitle: LifeOS\n---\nOne folder");
     await store.rescan();
     const biz = await store.convertToProject(store.index.byPath.get("Projects/My Business/My Business.md")!);
-    expect(biz.path).toBe("Projects/My Business/mybusiness.lifeos");
+    expect(biz.path).toBe("Projects/My Business/details.md");
     expect(mem.files.has("Projects/My Business/My Business.md")).toBe(false);
     expect(biz.body).toContain("Divisions");
     const life = await store.convertToProject(store.index.byPath.get("Projects/My Business/Software/LifeOS.md")!);
-    expect(life.path).toBe("Projects/My Business/Software/LifeOS/lifeos.lifeos");
+    expect(life.path).toBe("Projects/My Business/Software/LifeOS/details.md");
     expect(store.index.parentProject(life)?.id).toBe(biz.id);
     expect(store.index.partsOf(biz).subprojects.map((p) => p.title)).toEqual(["LifeOS"]);
   });
@@ -307,44 +279,20 @@ describe("folders", () => {
   });
 });
 
-describe("choosing a project's parts and its Board", () => {
-  it("a simple project is just its folder and Board; parts can be added later", async () => {
+describe("the artboard", () => {
+  it("saves the artboard: the layout in .board.json, words in their own files", async () => {
     const { mem, store } = await fresh();
-    const p = await store.createProject("Handwriting Font", "Personal", {}, []);
-    expect([...mem.files.keys()].filter((k) => k.startsWith("Projects/Personal/Handwriting Font/")).sort()).toEqual([
-      "Projects/Personal/Handwriting Font/handwritingfont.lifeos",
-      "Projects/Personal/Handwriting Font/main.md",
-    ]);
-    expect(p.body.trim()).toBe("");
-    await store.addPart(p, "02 Market Research");
-    await store.addPart(store.index.items.get(p.id)!, "overview");
-    const parts = store.index.partsOf(store.index.items.get(p.id)!);
-    expect(parts.sections.map((s) => s.title)).toEqual(["Market Research"]);
-    expect(parts.docs).toBeUndefined();
-    expect(store.index.partsOf(store.index.items.get(p.id)!).main!.body).toContain("## Lean canvas");
-  });
-
-  it("only makes the parts that were ticked", async () => {
-    const { store } = await fresh();
-    const p = await store.createProject("App", "", {}, ["overview", "10 Deck", "docs"]);
-    const parts = store.index.partsOf(p);
-    expect(parts.sections.map((s) => s.title)).toEqual(["Deck"]);
-    expect(parts.docs).toBeTruthy();
-    expect(parts.main?.body).toContain("## Lean canvas");
-  });
-
-  it("saves Board cards in the project .lifeos file and reads them back", async () => {
-    const { mem, store } = await fresh();
-    const p = await store.createProject("Font", "", {}, []);
+    const p = await store.createProject("Font", "");
     await store.saveBoard(p, [
       { id: "t1", type: "text", text: "Line one\nLine two: with a colon", x: 10, y: 20, w: 300 },
       { id: "p1", type: "page", page: "overview", x: 5, y: 6 },
     ]);
-    expect(mem.files.get(p.path)!.text).toContain("board:");
-    expect(p.path).toBe("Projects/Font/font.lifeos");
+    expect(mem.files.get(p.path)!.text).not.toContain("board:");
+    expect(mem.files.get("Projects/Font/Line one.md")!.text).toBe("Line one\nLine two: with a colon\n");
+    expect(mem.files.get("Projects/Font/.board.json")!.text).not.toContain("with a colon");
     const again = store.index.items.get(p.id)!;
     expect(again.board).toEqual([
-      { id: "t1", type: "text", text: "Line one\nLine two: with a colon", x: 10, y: 20, w: 300 },
+      { id: "t1", type: "text", text: "Line one\nLine two: with a colon", x: 10, y: 20, w: 300, source: "Line one.md" },
       { id: "p1", type: "page", page: "overview", x: 5, y: 6 },
     ]);
     expect(again.fields["board"]).toBeUndefined();
@@ -353,7 +301,7 @@ describe("choosing a project's parts and its Board", () => {
 
   it("makes a named Markdown page on the Board", async () => {
     const { mem, store } = await fresh();
-    const p = await store.createProject("Font", "", {}, []);
+    const p = await store.createProject("Font", "");
     const dir = p.path.slice(0, p.path.lastIndexOf("/"));
     const a = await store.createBoardMarkdown(p, "Ideas", { x: 10, y: 10 });
     expect(mem.files.has(`${dir}/Ideas.md`)).toBe(true);
@@ -366,7 +314,7 @@ describe("choosing a project's parts and its Board", () => {
     const { mem, store } = await fresh();
     mem.external.set("/Users/you/Desktop/sketch.png", "PNG");
     mem.external.set("/Users/you/Desktop/other/sketch.png", "PNG2");
-    const p = await store.createProject("Font", "", {}, []);
+    const p = await store.createProject("Font", "");
     const saved = await store.addBoardFiles(p, ["/Users/you/Desktop/sketch.png", "/Users/you/Desktop/other/sketch.png"], { x: 100, y: 50 });
     expect(saved.files).toEqual(["sketch.png", "sketch 2.png"]);
     expect(mem.files.has("Projects/Font/sketch.png")).toBe(true);
@@ -386,7 +334,7 @@ describe("choosing a project's parts and its Board", () => {
 describe("Board: sections, link cards and arrows", () => {
   it("are saved in the project file and read back; removing a card takes its arrows with it", async () => {
     const { store } = await fresh();
-    const p = await store.createProject("Font", "", {}, []);
+    const p = await store.createProject("Font", "");
     const board = [
       { id: "s1", type: "section" as const, text: "Concept", x: 10, y: 20, w: 400, h: 260 },
       { id: "t1", type: "text" as const, text: "Idea", x: 30, y: 60, w: 240 },
@@ -408,7 +356,7 @@ describe("Board: sections, link cards and arrows", () => {
 describe("Board: shapes and sticky notes", () => {
   it("are saved with their colour and words, including positions left of or above the start", async () => {
     const { store } = await fresh();
-    const p = await store.createProject("Font", "", {}, []);
+    const p = await store.createProject("Font", "");
     await store.saveBoard(p, [
       { id: "s1", type: "shape" as const, shape: "ellipse" as const, color: "blue", text: "Hub", x: -300, y: -40, w: 140, h: 140 },
       { id: "n1", type: "sticky" as const, color: "yellow", text: "Try this", x: 20, y: 30, w: 200, h: 200 },
@@ -421,18 +369,86 @@ describe("Board: shapes and sticky notes", () => {
 });
 
 describe("older projects", () => {
-  it("move to one .lifeos file, taking the Board from projectboard.lifeos", async () => {
+  it("become details.md plus their own files; main.md's writing moves in and the old files go to the trash", async () => {
+    const { mem, store } = await fresh();
+    const dir = "Projects/Personal/Old";
+    mem.dropFile(`${dir}/old.lifeos`, `---
+id: abc
+module: projects
+kind: project
+title: Old
+created: 2026-01-02
+updated: 2026-03-04T10:00:00
+Type: Personal
+Status: Active
+board:
+  - { id: t, type: text, text: "Big idea", x: 1, y: 2 }
+  - { id: e, type: embed, embed: chat, url: "https://claude.ai/chat/1", text: "My chat", x: 3, y: 4 }
+  - { id: m, type: page, page: main, x: 5, y: 6 }
+---
+`);
+    mem.dropFile(`${dir}/main.md`, "---\nid: m1\nmodule: projects\nkind: main\ntitle: Main\n---\n\n## Goals\n\nShip it\n");
+    await store.openRoot("");
+    const files = [...mem.files.keys()].filter((k) => k.startsWith(`${dir}/`)).sort();
+    expect(files).toEqual([`${dir}/.board.json`, `${dir}/Big idea.md`, `${dir}/My chat.webloc`, `${dir}/details.md`]);
+    const details = mem.files.get(`${dir}/details.md`)!.text;
+    expect(details.startsWith('---\ntitle: Old\nType: Personal\nStatus: Active\nDivision: ""\ncreated: 2026-01-02\nlast edited: 2026-03-04T10:00:00\n')).toBe(true);
+    expect(details).toContain("Ship it");
+    expect(mem.files.get(`${dir}/My chat.webloc`)!.text).toContain("<string>https://claude.ai/chat/1</string>");
+    const trashed = [...mem.files.keys()].filter((k) => k.startsWith(".trash/"));
+    expect(trashed.map((k) => k.split("/").pop()).sort()).toEqual(["main.md", "old.lifeos"]);
+    const now = store.index.items.get("abc")!;
+    expect(now.board!.map((c) => c.text)).toEqual(["Big idea", "My chat", undefined]);
+    expect(store.index.partsOf(now).notes).toHaveLength(0); // card files aren't listed twice
+  });
+
+  it("an untouched main.md adds nothing, and the board in projectboard.lifeos is kept", async () => {
     const { mem, store } = await fresh();
     mem.dropFile("Projects/Personal/Old/Old.md", "---\nid: abc\nkind: project\ntitle: Old\n---\n");
+    mem.dropFile("Projects/Personal/Old/main.md", "---\nkind: main\ntitle: Main\n---\n\nWhat this project is, in one or two sentences.\n\n## Goals\n\n## Notes\n");
     mem.dropFile("Projects/Personal/Old/projectboard.lifeos", JSON.stringify({ board: [{ id: "t", type: "text", text: "hi", x: 1, y: 2 }] }));
-    await store.rescan();
-    const old = store.index.items.get("abc")!;
-    expect(old.board?.[0].text).toBe("hi");
-    await store.openRoot(""); // opening LifeOS upgrades it right away
-    expect(mem.files.has("Projects/Personal/Old/old.lifeos")).toBe(true);
-    expect(mem.files.has("Projects/Personal/Old/Old.md")).toBe(false);
+    await store.openRoot("");
+    expect(mem.files.has("Projects/Personal/Old/main.md")).toBe(false);
     expect(mem.files.has("Projects/Personal/Old/projectboard.lifeos")).toBe(false);
-    expect(store.index.items.get("abc")!.board?.[0].text).toBe("hi");
+    expect(store.index.items.get("abc")!.body.trim()).toBe("");
+    expect(store.index.items.get("abc")!.board?.[0]).toMatchObject({ text: "hi", source: "hi.md" });
+  });
+});
+
+describe("the files behind the artboard", () => {
+  const dir = "Projects/Font";
+  async function withSticky() {
+    const made = await fresh();
+    const p = await made.store.createProject("Font", "");
+    const card = { id: "s1", type: "sticky" as const, text: "Try this", color: "yellow", x: 0, y: 0 };
+    await made.store.saveBoard(p, [card]);
+    return { ...made, p, card };
+  }
+
+  it("a sticky's file follows its first words, and goes to the trash with the sticky", async () => {
+    const { mem, store, p, card } = await withSticky();
+    expect(mem.files.has(`${dir}/Try this.md`)).toBe(true);
+    await store.saveBoard(p, [{ ...card, text: "Try that" }]); // the screen may not know the file name yet
+    expect([...mem.files.keys()].filter((k) => k.startsWith(`${dir}/`)).sort()).toEqual([`${dir}/.board.json`, `${dir}/Try that.md`, `${dir}/details.md`]);
+    await store.saveBoard(p, []);
+    expect(mem.files.has(`${dir}/Try that.md`)).toBe(false);
+    expect([...mem.files.keys()].some((k) => k.startsWith(".trash/") && k.endsWith("Try that.md"))).toBe(true);
+  });
+
+  it("editing the file in Finder shows on the artboard; an older copy of the project can't undo it", async () => {
+    const { mem, store, p } = await withSticky();
+    mem.files.set(`${dir}/Try this.md`, { text: "Changed in Finder\n", mtime: Date.now() + 5000 });
+    await store.rescan();
+    expect(store.index.items.get(p.id)!.board![0].text).toBe("Changed in Finder");
+    await store.saveItem({ ...p, fields: { ...p.fields, Status: "Active" } }); // p has no sticky at all
+    expect(store.index.items.get(p.id)!.board).toHaveLength(1);
+    expect(mem.files.has(`${dir}/Try this.md`)).toBe(true);
+  });
+
+  it("two cards with the same words get two files", async () => {
+    const { mem, store, p, card } = await withSticky();
+    await store.saveBoard(p, [{ ...card, source: "Try this.md" }, { ...card, id: "s2" }]);
+    expect(mem.files.has(`${dir}/Try this 2.md`)).toBe(true);
   });
 });
 
@@ -713,34 +729,18 @@ describe("files on a course page", () => {
 
 import { projectPages, cardKey } from "../ui/Board";
 describe("the artboard's pages (tabs in the sidebar, icons on the artboard)", () => {
-  it("lists Main (main.md), then the sections in order, then Documentation", async () => {
-    const { store } = await fresh();
-    const p = await store.createProject("Venture", "Personal", {}, ["overview", "02 Market Research", "03 Customer Development", "docs"]);
+  it("lists Details (details.md), then pages made earlier, in order", async () => {
+    const { mem, store } = await fresh();
+    const p = await store.createProject("Venture", "Personal");
+    for (const [file, kind, title] of [["02 Market Research", "section", "Market Research"], ["03 Customer Development", "section", "Customer Development"], ["Documentation", "docs", "Documentation"]]) {
+      mem.dropFile(`Projects/Personal/Venture/${file}.md`, `---\nkind: ${kind}\ntitle: ${title}\n---\n`);
+    }
+    await store.rescan();
     const pages = projectPages(store.index, store.index.items.get(p.id)!);
-    expect(pages.map((x) => x.title)).toEqual(["Main", "Market Research", "Customer Development", "Documentation"]);
-    const main = store.index.partsOf(store.index.items.get(p.id)!).main!;
-    expect(pages[0].open).toEqual({ view: "item", id: main.id });
-    expect(main.path.endsWith("/main.md")).toBe(true);
-    expect(main.body).toContain("## Lean canvas"); // the Overview now lives in main.md
-    expect(store.index.items.get(p.id)!.body).toBe(""); // and the project note itself holds no details text
-    const bare = await store.createProject("Bare", "Personal", {}, []);
-    expect(projectPages(store.index, store.index.items.get(bare.id)!).map((x) => x.title)).toEqual(["Main"]);
-  });
-
-  it("an older project gets main.md from its existing details the first time it opens, and nothing is deleted", async () => {
-    const { store } = await fresh();
-    const p = await store.createProject("Old one", "Personal", {}, []);
-    // Pretend it is an older project: details text in the project note, no main.md yet.
-    const main = store.index.partsOf(store.index.items.get(p.id)!).main!;
-    await store.deleteItem(main);
-    await store.saveItem({ ...store.index.items.get(p.id)!, body: "My old details" });
-    expect(store.index.partsOf(store.index.items.get(p.id)!).main).toBeUndefined();
-    await store.ensureMain(store.index.items.get(p.id)!);
-    const made = store.index.partsOf(store.index.items.get(p.id)!).main!;
-    expect(made.body.trim()).toBe("My old details");
-    expect(store.index.items.get(p.id)!.body.trim()).toBe("My old details"); // still there
-    await store.ensureMain(store.index.items.get(p.id)!); // opening again changes nothing
-    expect(store.index.partsOf(store.index.items.get(p.id)!).main!.id).toBe(made.id);
+    expect(pages.map((x) => x.title)).toEqual(["Details", "Market Research", "Customer Development", "Documentation"]);
+    expect(pages[0].open).toEqual({ view: "item", id: p.id, page: "details" });
+    const bare = await store.createProject("Bare", "Personal");
+    expect(projectPages(store.index, store.index.items.get(bare.id)!).map((x) => x.title)).toEqual(["Details"]);
   });
 
   it("gives every kind of card its own key", () => {
@@ -899,14 +899,13 @@ describe("moving the old folders to the new layout when LifeOS opens", () => {
       "Career/Job Tracker/Contact.md": "Job Tracker/Contact.md",
       // left exactly as they are
       "Journal/2026-11-11/2026-11-11.md": "Journal/2026-11-11/2026-11-11.md",
-      "Projects/Personal/P/p.lifeos": "Projects/Personal/P/p.lifeos",
       "Recipes/Dal.md": "Recipes/Dal.md",
     };
     for (const [from, to] of Object.entries(expected)) {
       expect(mem.files.get(to)?.text, to).toBe(before.get(from)); // same contents, nothing lost or rewritten
       if (from !== to) expect(mem.files.has(from), from).toBe(false); // moved, not copied
     }
-    expect(mem.files.size - [...mem.files.keys()].filter((k) => k.startsWith(".lifeos/")).length).toBe(before.size - 1);
+    expect(mem.files.size - [...mem.files.keys()].filter((k) => k.startsWith(".lifeos/")).length).toBe(before.size - 1 + 2); // the project also gets details.md and .board.json, with its old file kept in .trash
     // every note is still found, in the right app, with its id and links
     expect(store.index.items.get("g1")!.module).toBe("life");
     expect(store.index.items.get("g1")!.links).toEqual([{ to: "j1", kind: "related" }]);

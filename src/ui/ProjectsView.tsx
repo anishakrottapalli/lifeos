@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Item } from "../core/types";
 import { displayValue, timeAgo, useStore, type Route } from "./hooks";
 import { Modal } from "./Modal";
-import { DOCS_KEY, PROJECT_GROUPS, type PartKey, type ProjectGroup } from "../core/projects";
+import { PROJECT_GROUPS, type ProjectGroup } from "../core/projects";
 
 export function ProjectsView({ go }: { go: (r: Route) => void }) {
   const store = useStore();
@@ -118,8 +118,8 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
       {creating && (
         <NewProjectModal
           close={() => setCreating(false)}
-          create={async (title, folder, parts, fields) => {
-            const p = await store.createProject(title, folder, fields, parts);
+          create={async (title, folder, fields) => {
+            const p = await store.createProject(title, folder, fields);
             setCreating(false);
             go({ view: "item", id: p.id });
           }}
@@ -186,13 +186,12 @@ export function NewProjectModal({
   heading = "New project",
 }: {
   close: () => void;
-  create: (title: string, folder: string, parts: PartKey[], fields: Record<string, unknown>) => void;
+  create: (title: string, folder: string, fields: Record<string, unknown>) => void;
   fixedFolder?: string;
   heading?: string;
 }) {
   const [title, setTitle] = useState("");
   const [group, setGroup] = useState<ProjectGroup>("Personal");
-  const [log, setLog] = useState(false);
   const top = PROJECT_GROUPS[group];
   const isSub = fixedFolder !== undefined;
 
@@ -203,9 +202,8 @@ export function NewProjectModal({
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
-          const parts: PartKey[] = log ? [DOCS_KEY] : [];
           const folder = isSub ? fixedFolder : top;
-          create(title.trim(), folder, parts, isSub ? {} : { Type: group });
+          create(title.trim(), folder, isSub ? {} : { Type: group });
         }}
       >
         <div className="form-rows">
@@ -228,22 +226,6 @@ export function NewProjectModal({
               </span>
             </div>
           )}
-        </div>
-        <div className="field">
-          <span className="field-label">What to include</span>
-          <div className="parts-columns">
-            <label className="check part-col">
-              <input type="checkbox" checked={log} onChange={() => setLog(!log)} />
-              <span>
-                Build log
-                <ul className="plain muted small">
-                  <li>A Documentation page</li>
-                  <li>Newest entry first</li>
-                </ul>
-              </span>
-            </label>
-          </div>
-          <p className="muted small no-margin note-centered">The Venture Ideation System can be added from the project's sidebar once it's created.</p>
         </div>
         <div className="modal-actions">
           <button type="button" onClick={close}>

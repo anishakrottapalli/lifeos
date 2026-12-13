@@ -151,7 +151,8 @@ export function copyCards(cards: BoardCard[], ids: Set<string>, by: Point, makeI
     if (!ids.has(c.id) || c.type === "file" || c.type === "page" || c.type === "arrow") continue;
     const id = makeId();
     renamed.set(c.id, id);
-    out.push({ ...c, id, x: Math.round(c.x + by.x), y: Math.round(c.y + by.y) });
+    const { source: _own, ...rest } = c; // a copy gets a file of its own
+    out.push({ ...rest, id, x: Math.round(c.x + by.x), y: Math.round(c.y + by.y) });
   }
   for (const c of cards) {
     if (c.type !== "arrow") continue;

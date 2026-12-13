@@ -6,7 +6,7 @@ import YAML from "yaml";
 import type { BoardCard, Item, Link, ModuleDef } from "./types";
 import { fileName, stripExt } from "./paths";
 
-const RESERVED = ["id", "module", "kind", "title", "created", "updated", "tags", "links", "files", "board"];
+const RESERVED = ["id", "module", "kind", "title", "created", "updated", "tags", "links", "files", "board", "last edited"];
 
 export interface ParsedNote {
   meta: Record<string, unknown>;
@@ -71,7 +71,7 @@ export function parseBoardFile(text: string): BoardCard[] | undefined {
   }
 }
 
-function asBoard(v: unknown): BoardCard[] | undefined {
+export function asBoard(v: unknown): BoardCard[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: BoardCard[] = [];
   for (const c of v) {
@@ -85,6 +85,7 @@ function asBoard(v: unknown): BoardCard[] | undefined {
     if (["text", "section", "embed", "shape", "sticky"].includes(type)) card.text = asString(o.text);
     if (type === "shape") card.shape = asString(o.shape) === "ellipse" ? "ellipse" : "rect";
     if (o.color !== undefined) card.color = asString(o.color);
+    if (o.source !== undefined) card.source = asString(o.source);
     if (type === "embed") {
       card.url = asString(o.url);
       const e = asString(o.embed);
@@ -124,7 +125,7 @@ export function parseItem(path: string, text: string, module: string, folder: st
     body,
     ...(Array.isArray(meta.board) ? { board: asBoard(meta.board) } : {}),
     created: asString(meta.created),
-    updated: asString(meta.updated),
+    updated: asString(meta.updated) || asString(meta["last edited"]),
   };
 }
 
@@ -141,21 +142,31 @@ function isEmpty(v: unknown): boolean {
 /** Turn an Item back into note-file text. Fields keep the app's order. */
 export function serializeItem(item: Item, mod?: ModuleDef): string {
   const meta: Record<string, unknown> = {};
+  // A project's details.md starts with what you'd want to read in Finder; its board is kept in .board.json.
+  const details = item.kind === "project" && fileName(item.path).toLowerCase() === "details.md";
+  if (details) {
+    meta.title = item.title;
+    for (const k of ["Type", "Status", "Division"]) meta[k] = item.fields[k] ?? "";
+    meta.created = item.created;
+    meta["last edited"] = item.updated;
+  }
   if (item.hasId) meta.id = item.id;
   meta.module = item.module;
   if (item.kind) meta.kind = item.kind;
-  meta.title = item.title;
-  if (item.created) meta.created = item.created;
-  if (item.updated) meta.updated = item.updated;
+  if (!details) {
+    meta.title = item.title;
+    if (item.created) meta.created = item.created;
+    if (item.updated) meta.updated = item.updated;
+  }
   if (item.tags.length) meta.tags = item.tags;
   if (item.links.length) meta.links = item.links.map((l) => ({ to: l.to, kind: l.kind }));
   if (item.files.length) meta.files = item.files;
-  if (item.board?.length) meta.board = item.board.map((c) => ({ ...c }));
+  if (item.board?.length && !details) meta.board = item.board.map((c) => ({ ...c }));
   const ordered = mod ? mod.fields.map((f) => f.key) : [];
   const keys = [...ordered, ...Object.keys(item.fields).filter((k) => !ordered.includes(k))];
   for (const k of keys) {
     const v = item.fields[k];
-    if (!isEmpty(v)) meta[k] = v;
+    if (!isEmpty(v) && !(details && k in meta)) meta[k] = v;
   }
   const yaml = YAML.stringify(meta, { lineWidth: 0 }).trimEnd();
   const body = item.body.replace(/^\n+/, "");

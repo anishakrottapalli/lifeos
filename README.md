@@ -69,10 +69,9 @@ Documents/LifeOS/
 
 Every project is its own folder with a **Board**: a freeform canvas, like a Figma board. Add text cards, drag in pictures, videos and files from Finder (or use **+ Pictures, videos & files**), and move everything wherever you like. Files you add are moved into the project's folder.
 
-When you make a project, say whether it's **Personal** (saved in `Projects/Personal`) or a **Venture** (saved in `Projects/Ventures`), then pick what to include. Every project gets the Board and a **Main** page. The only add-on when you create one is a **build log**; the **Venture Ideation System** is added later from **+ Add the Venture Ideation System** in the project's sidebar. A small project ("Create my handwriting font") can be just the Board. The Venture Ideation System adds an **Overview** (lean canvas), **Market Research, Customer Development, UI/UX, Planning, Marketing, Operations, Funding, Financials**, and a **Deck** page; the build log is a **Documentation** page. These pages sit on the Board as cards; click one to open it. **+ Add a section** on the Board adds any you skipped. **Main** (`main.md`) is the project's details file; its name, type and status sit at the top of that page.
+When you make a project, give it a name and say whether it's **Personal** (saved in `Projects/Personal`) or a **Venture** (saved in `Projects/Ventures`). Every project gets the Board and a **Details** page. Each project's folder holds `details.md` (title, type, status, division, created and last edited dates, and your notes) plus everything on its Board as separate files: pictures and documents under their own names, each text box and sticky note as a `.md` file, and each link as a `.webloc` file. Where things sit on the Board is kept in a hidden `.board.json`.
 
-- **Sub-projects** are project folders inside a project (e.g. My Business → LifeOS).
-- **Module pages** (inside a project's `Modules/` folder) are one page per part, like each LifeOS app, with its own documentation and build log. Module pages don't get the Venture sections. Each LifeOS app has a **Docs** button that opens its page.
+- **Module pages** (inside a project's `Modules/` folder) are one page per part, like each LifeOS app, with its own documentation. Each LifeOS app has a **Docs** button that opens its page.
 
 ## What's in this first version
 

@@ -359,12 +359,6 @@ ul.plain { margin: 6px 0 0; padding-left: 18px; line-height: 1.7; }
 .tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 0 12px; margin-bottom: -1px; color: var(--muted); font-size: 15px; }
 .tab:hover { background: none; color: var(--text); }
 .tab.on { color: var(--text); border-bottom-color: var(--text); }
-.parts-columns { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: flex-start; margin-top: 8px; }
-.parts-columns .part-col { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 160px; }
-.parts-columns .part-col.wide { flex: 1.4 1 240px; }
-.parts-columns .part-col input { margin-top: 3px; flex-shrink: 0; }
-.parts-columns ul.plain { margin-top: 6px; }
-.note-centered { text-align: center; margin-top: 18px !important; }
 
 /* ---------- journal ---------- */
 .day-list .row { padding: 18px 4px; }
@@ -484,13 +478,6 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .new-project .choice-row { gap: 10px; }
 .new-project .choice-row button { flex: 1; height: 44px; font-size: 15px; background: transparent; border-color: var(--field); }
 .new-project .choice-row button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.new-project .parts-columns { gap: 10px 28px; margin-top: 4px; }
-.new-project .part-col { font-size: 15px; line-height: 1.4; gap: 12px; }
-.new-project .part-col ul { font-size: 13px; line-height: 1.7; margin-top: 8px; }
-.new-project .part-col input { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 4px; border: 1.5px solid var(--line-strong); background: transparent; padding: 0; cursor: pointer; position: relative; }
-.new-project .part-col input:checked { background: var(--accent); border-color: var(--accent); }
-.new-project .part-col input:checked::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.new-project .note-centered { margin-top: 22px !important; }
 .new-project .modal-actions { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); gap: 10px; }
 .new-project .modal-actions button { height: 44px; padding: 0 22px; border-radius: 999px; font-size: 15px; background: transparent; border-color: var(--field); }
 .new-project .modal-actions button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 500; padding: 0 26px; }
@@ -677,12 +664,49 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .board-bar { flex-wrap: nowrap; }
 .board-status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board .arrow-from { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
-/* narrow windows: buttons stay on one line, and the zoom sits above the toolbar */
 .board-wrap { container-type: inline-size; }
-.board-bar .right button { white-space: nowrap; }
-.board-bar select { min-width: 0; flex-shrink: 1; }
+/* ---------- a project's artboard screen, from the LifeOS Design "Project" artboard ---------- */
+.main.board-screen { display: flex; flex-direction: column; overflow: hidden; }
+.project.project-screen { flex: 1; min-height: 0; flex-direction: column; }
+.project .ps-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.project:not(.project-screen) .ps-body { min-height: 100%; }
+.project-screen .ps-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 32px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.project-screen .ps-top .crumbs { margin: 0; }
+.ps-title { padding: 36px 32px 0; }
+.project-screen .ps-title .project-title-input { font-family: var(--font-heading); font-weight: 500; font-size: 48px; line-height: 1.12; letter-spacing: 0.06em; text-transform: uppercase; padding: 0; }
+.ps-details { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 24px 32px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.ps-details .field { flex-direction: row; align-items: center; gap: 10px; margin: 0; }
+.ps-details .field-label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ps-details select, .ps-details input { width: auto; height: 40px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.12); background-color: var(--pill); }
+.ps-details > button { margin-left: auto; height: 40px; padding: 0 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.12); background: var(--pill); }
+.project-screen .find-pill, .project-screen .find-pill kbd { border-radius: 4px; }
+.project-screen .project-nav { flex: 0 0 264px; width: 264px; box-sizing: border-box; overflow-y: auto; }
+.project-screen .project-nav .project-delete { margin-top: auto; flex-shrink: 0; }
+.project-screen .project-main.on-board { height: auto; min-height: 0; }
+.project-screen .board { border: none; background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.4px, transparent 1.6px); }
+
+/* one toolbar in the middle: add a section, undo, redo, tools, add things */
+.board-dock { left: 50%; transform: translateX(-50%); border-radius: 6px; border-color: rgba(255, 255, 255, 0.12); flex-wrap: nowrap; max-width: calc(100% - 24px); }
+.board-dock select { height: 40px; min-width: 0; width: 176px; flex-shrink: 1; border: 0; border-radius: 6px; background-color: var(--row-on); margin-right: 2px; }
+.board-dock .dock-btn { width: 40px; height: 40px; padding: 0; justify-content: center; flex-shrink: 0; border-radius: 6px; color: var(--text); }
+.board-dock .dock-btn svg { width: 20px; height: 20px; }
+.board-dock .dock-sep { margin: 0 4px; flex-shrink: 0; }
+.board-zoom { right: 24px; height: 44px; border-radius: 4px; border-color: rgba(255, 255, 255, 0.12); }
+.board-status { position: absolute; left: 16px; top: 14px; z-index: 6; max-width: calc(100% - 32px); padding: 7px 12px; font-size: 13px; color: var(--muted); background: var(--dialog); border: 1px solid var(--line); border-radius: 6px; pointer-events: none; flex: none; white-space: normal; }
+/* when the toolbar would reach the zoom buttons, they sit above it */
+@container (max-width: 1150px) { .board-zoom { bottom: 88px; } }
 @container (max-width: 720px) {
-  .board-dock { left: 12px; gap: 1px; max-width: calc(100% - 24px); }
-  .board-dock .dock-btn { padding: 0 7px; }
-  .board-zoom { bottom: 82px; right: 12px; }
+  .board-dock { left: 50%; flex-wrap: wrap; justify-content: center; width: max-content; }
+  .board-zoom { bottom: 134px; }
+}
+.project-screen .project-nav { display: flex; flex-direction: column; }
+.project-screen .project-nav .nav-item { flex-shrink: 0; }
+.project-screen .project-nav { align-self: stretch; position: static; max-height: none; }
+/* medium windows: smaller buttons keep the toolbar on one row */
+@container (max-width: 760px) and (min-width: 560px) {
+  .board-dock { flex-wrap: nowrap; gap: 0; padding: 4px; }
+  .board-dock select { width: 92px; }
+  .board-dock .dock-btn { width: 32px; height: 36px; }
+  .board-dock .dock-sep { margin: 0 2px; }
+  .board-zoom { bottom: 78px; }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FieldDef, Item } from "../core/types";
-import { dirName, fileName, join, today } from "../core/paths";
+import { dirName, fileName, join } from "../core/paths";
 import { inTauri } from "../core/storage";
 import { displayValue, timeAgo, useStore, type Route } from "./hooks";
 import { LinkPicker } from "./LinkPicker";
@@ -8,12 +8,11 @@ import { renderMarkdown } from "./markdown";
 import { LiveEditor } from "./LiveEditor";
 import { CourseParts } from "./CourseParts";
 import { CertificatePanel } from "./CertificatePanel";
-import { hasOverview } from "../core/projects";
 
 const SAVE_DELAY = 700;
 
 /** Section and Documentation pages keep their names; projects rename by moving their whole folder. */
-const fixedName = (i: Item) => i.kind === "section" || i.kind === "docs" || i.kind === "main";
+const fixedName = (i: Item) => i.kind === "section" || i.kind === "docs";
 
 export function ItemView({ itemId, go, embedded = false }: { itemId: string; go: (r: Route) => void; embedded?: boolean }) {
   const store = useStore();
@@ -124,14 +123,14 @@ export function ItemView({ itemId, go, embedded = false }: { itemId: string; go:
   const setField = (key: string, value: unknown) => change({ fields: { ...draft.fields, [key]: value } });
   const isProject = draft.kind === "project";
   const isModulePage = draft.kind === "module";
-  const isLog = draft.kind === "docs" || isModulePage;
   // Provider, Instructor, Link and Certification belong to the course; a lesson or class only has its Status.
   // A lesson is a page inside a course (even one saved before pages had a kind).
   const isLesson = draft.module === "courses" && (draft.kind === "lesson" || (!draft.kind && !!store.index.courseParent(draft)));
   const shownFields = isProject ? mod.fields : isLesson || draft.kind === "class" ? mod.fields.filter((f) => f.key === "Status") : !draft.kind ? mod.fields : [];
   const owner = store.index.projectFor(draft);
   // Main, a section and Documentation open as a plain Markdown editor (the project's own settings are in its sidebar).
-  const plain = embedded && (draft.kind === "main" || draft.kind === "section" || draft.kind === "docs");
+  // Inside a project, its details.md and other pages are just a writing page.
+  const plain = embedded && (draft.kind === "project" || draft.kind === "section" || draft.kind === "docs");
   const backlinks = store.index.backlinks(draft.id);
   const folders = store.index.subfolders(draft.module);
   const dir = dirName(draft.path);
@@ -186,15 +185,6 @@ export function ItemView({ itemId, go, embedded = false }: { itemId: string; go:
         <div className="editor-bar">
           <span className="editor-file">{fileName(draft.path)}</span>
           <div className="editor-bar-right">
-            {isLog && (
-              <button
-                className="small-button"
-                title="Add a dated entry at the top of the build log"
-                onClick={() => change({ body: addLogEntry(latest.current!.body, today(), "##") }, { now: true })}
-              >
-                + Today's entry
-              </button>
-            )}
             <span className="muted small">{status || "Saved"}</span>
           </div>
         </div>
@@ -383,23 +373,11 @@ export function ItemView({ itemId, go, embedded = false }: { itemId: string; go:
 
       {!plain && !isProject && !isCourse && <TagInput tags={draft.tags} all={store.index.allTags()} onChange={(tags) => change({ tags }, { now: true })} />}
 
-      {(!isProject || hasOverview(draft.body)) && draft.module !== "courses" && (
+      {(!isProject || plain || draft.body.trim() !== "") && draft.module !== "courses" && (
       <section className="body-section">
         <div className="section-head">
-          {plain ? <span /> : <h3>{isLog ? "Notes and build log" : "Notes"}</h3>}
+          {plain ? <span /> : <h3>Notes</h3>}
           <span className="row-actions">
-            {isLog && (
-              <button
-                className="small-button"
-                title="Add a dated entry at the top of the build log"
-                onClick={() => {
-                  setPreview(false);
-                  change({ body: addLogEntry(latest.current!.body, today(), isModulePage ? "###" : "##") }, { now: true });
-                }}
-              >
-                + Today's entry
-              </button>
-            )}
             <button className="small-button" onClick={() => setPreview((p) => !p)}>
               {preview ? "Edit" : "Preview"}
             </button>
@@ -755,23 +733,4 @@ function TagInput({ tags, all, onChange }: { tags: string[]; all: string[]; onCh
       </div>
     </section>
   );
-}
-
-/** Put a dated entry ("## 2026-11-10") at the top of a build log, unless today's is already there. */
-export function addLogEntry(body: string, date: string, level: "##" | "###"): string {
-  const heading = `${level} ${date}`;
-  if (body.split("\n").some((l) => l.trim() === heading)) return body;
-  const entry = `${heading}\n\n- \n\n`;
-  const lines = body.split("\n");
-  const firstDated = lines.findIndex((l) => /^#{2,3} \d{4}-\d{2}-\d{2}\s*$/.test(l));
-  if (firstDated !== -1) {
-    lines.splice(firstDated, 0, ...entry.trimEnd().split("\n"), "");
-    return lines.join("\n");
-  }
-  const logHeading = lines.findIndex((l) => /^##\s+Build log\s*$/i.test(l));
-  if (logHeading !== -1) {
-    lines.splice(logHeading + 1, 0, "", ...entry.trimEnd().split("\n"));
-    return lines.join("\n");
-  }
-  return `${body.replace(/\s+$/, "")}\n\n${entry}`;
 }

@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BoardCard, Item } from "../core/types";
 import type { LifeIndex } from "../core/index";
 import { dirName, extName, join } from "../core/paths";
-import { ALL_PARTS, DOCS_KEY, MAIN_KEY, OVERVIEW_KEY, VENTURE_PART_KEYS, hasLeanCanvas, hasOverview } from "../core/projects";
+import { DETAILS_KEY } from "../core/projects";
 import { inTauri } from "../core/storage";
 import { newId } from "../core/ids";
 import {
@@ -111,7 +111,7 @@ const TOOLS: { id: Tool; label: string; keys: string; d: string }[] = [
   { id: "select", label: "Select", keys: "V", d: "M5 3l14 8-6 2-2 6z" },
   { id: "hand", label: "Hand", keys: "H, or hold Space", d: "M8 12V6a1.5 1.5 0 013 0v5 M11 11V4.5a1.5 1.5 0 013 0V11 M14 11V6a1.5 1.5 0 013 0v7a6 6 0 01-6 6 5 5 0 01-4-2l-3-4a1.5 1.5 0 012.3-1.8L8 14" },
   { id: "text", label: "Text", keys: "T", d: "M5 6h14 M12 6v13 M9 19h6" },
-  { id: "sticky", label: "Sticky note", keys: "S", d: "M5 5h14v9l-5 5H5z M19 14h-5v5" },
+  { id: "sticky", label: "Sticky note", keys: "S", d: "M5 4h14v10l-5 6H5z M14 20v-6h5" },
   { id: "rect", label: "Rectangle", keys: "R", d: "M4 6h16v12H4z" },
   { id: "ellipse", label: "Circle", keys: "O", d: "M12 4a8 8 0 100 16 8 8 0 000-16z" },
   { id: "section", label: "Section", keys: "Shift S", d: "M4 6h5 M4 6v12h16V6h-7 M4 6h16" },
@@ -137,13 +137,10 @@ export interface PageInfo {
   open: Route;
 }
 
-/** The project's pages, in order: Main (its details file, main.md), its sections, then Documentation. */
+/** The project's pages, in order: Details (details.md), its sections, then Documentation. */
 export function projectPages(index: LifeIndex, project: Item): PageInfo[] {
   const parts = index.partsOf(project);
-  const pages: PageInfo[] = [];
-  if (parts.main) pages.push({ key: MAIN_KEY, title: "Main", open: { view: "item", id: parts.main.id } });
-  // Only a project that has no main.md yet (it is made the first time the project opens) shows its own text as the Overview.
-  else if (hasOverview(project.body)) pages.push({ key: OVERVIEW_KEY, title: "Overview", open: { view: "item", id: project.id, page: "details" } });
+  const pages: PageInfo[] = [{ key: DETAILS_KEY, title: "Details", open: { view: "item", id: project.id, page: "details" } }];
   for (const s of parts.sections) pages.push({ key: s.id, title: s.title, open: { view: "item", id: s.id } });
   if (parts.docs) pages.push({ key: parts.docs.id, title: "Documentation", open: { view: "item", id: parts.docs.id } });
   return pages;
@@ -154,7 +151,6 @@ export const cardKey = (c: BoardCard) => (c.type === "page" ? `p:${c.page}` : c.
 
 export function Board({ project, go }: { project: Item; go: (r: Route) => void }) {
   const store = useStore();
-  const parts = store.index.partsOf(project);
   const dir = dirName(project.path);
 
   const pages = projectPages(store.index, project);
@@ -230,8 +226,13 @@ export function Board({ project, go }: { project: Item; go: (r: Route) => void }
   const [menu, setMenu] = useState<Point | null>(null);
   const [arrowFrom, setArrowFrom] = useState("");
   const [sizes, setSizes] = useState<Record<string, { w: number; h: number }>>({});
-  const [adding, setAdding] = useState("");
   const [status, setStatus] = useState("");
+  // Messages float over the Board and go away by themselves (the arrow tool's instructions stay).
+  useEffect(() => {
+    if (!status || status.includes("arrow") || status.startsWith("Couldn't")) return;
+    const t = setTimeout(() => setStatus(""), 2500);
+    return () => clearTimeout(t);
+  }, [status]);
   const [reading, setReading] = useState(""); // a Markdown file open in the reader
   const [linking, setLinking] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
@@ -868,12 +869,6 @@ export function Board({ project, go }: { project: Item; go: (r: Route) => void }
     setLinkTitle("");
   }
 
-  // ---------- adding a section ----------
-  const haveSections = new Set(parts.sections.map((s) => s.path.split("/").pop()!.replace(/\.md$/, "")));
-  const missingParts = ALL_PARTS.filter((p) =>
-    p.key === OVERVIEW_KEY ? !hasLeanCanvas(parts.main ? parts.main.body : project.body) : p.key === DOCS_KEY ? !parts.docs : !haveSections.has(p.key),
-  );
-
   // ---------- drawing the Board ----------
   const picked = cards.filter((c) => sel.has(c.id) && c.type !== "arrow");
   const selectionBox = picked.length ? union(picked.map(boxOf)) : null;
@@ -890,7 +885,7 @@ export function Board({ project, go }: { project: Item; go: (r: Route) => void }
             : [];
   const colorable = picked.some((c) => c.type === "shape" || c.type === "sticky" || c.type === "section");
   const px = 1 / cam.z; // one screen pixel, in canvas units
-  const dots = 22 * cam.z * (cam.z < 0.5 ? 4 : 1);
+  const dots = 24 * cam.z * (cam.z < 0.5 ? 4 : 1);
   const cardClass = (c: BoardCard) => `${sel.has(c.id) ? "selected" : ""} ${arrowFrom === c.id ? "arrow-from" : ""}`;
   const menuItem = (label: string, keys: string, run: () => void, off = false) => (
     <button
@@ -907,42 +902,19 @@ export function Board({ project, go }: { project: Item; go: (r: Route) => void }
 
   return (
     <div className="board-wrap">
-      <div className="board-bar">
-        {missingParts.length > 0 && (
-          <select
-            value={adding}
-            onChange={async (e) => {
-              const key = e.target.value;
-              if (!key) return;
-              setAdding(key);
-              const keys = key === "venture" ? missingParts.map((p) => p.key).filter((k) => VENTURE_PART_KEYS.includes(k)) : [key];
-              for (const k of keys) await store.addPart(fresh(), k);
-              setAdding("");
-            }}
-          >
-            <option value="">+ Add a section…</option>
-            {missingParts.filter((p) => VENTURE_PART_KEYS.includes(p.key)).length > 1 && (
-              <option value="venture">The whole Venture Ideation System</option>
-            )}
-            {missingParts.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        )}
-        <span className="muted small board-status">{status}</span>
-        <span className="right">
-          <button onClick={() => undo()} title="Undo (Cmd Z)" aria-label="Undo">
-            ↶
-          </button>
-          <button onClick={() => undo(true)} title="Redo (Cmd Shift Z)" aria-label="Redo">
-            ↷
-          </button>
-          <button onClick={() => store.storage.reveal(dir)}>Show in Finder</button>
-        </span>
-      </div>
-      <div className="board-dock" role="toolbar" aria-label="Board tools">
+      {status && (
+        <div className="board-status" role="status">
+          {status}
+        </div>
+      )}
+      <div className="board-dock" role="toolbar" aria-label="Whiteboard tools">
+        <button className="dock-btn" onClick={() => undo()} title="Undo (Cmd Z)" aria-label="Undo">
+          <DockIcon d="M9 14L4 9l5-5 M4 9h10a6 6 0 010 12h-3" />
+        </button>
+        <button className="dock-btn" onClick={() => undo(true)} title="Redo (Cmd Shift Z)" aria-label="Redo">
+          <DockIcon d="M15 14l5-5-5-5 M20 9H10a6 6 0 000 12h3" />
+        </button>
+        <span className="dock-sep" />
         {TOOLS.map((t) => (
           <button key={t.id} className={`dock-btn ${tool === t.id ? "on" : ""}`} aria-pressed={tool === t.id} aria-label={t.label} title={`${t.label} (${t.keys})`} onClick={() => chooseTool(t.id)}>
             <DockIcon d={t.d} />
@@ -973,9 +945,6 @@ export function Board({ project, go }: { project: Item; go: (r: Route) => void }
           Fit
         </button>
       </span>
-      {store.storage.kind === "mac" && (
-        <p className="muted small board-hint">Drag pictures, videos or files from Finder onto the Board. They're moved into this project's folder.</p>
-      )}
 
       {naming && (
         <Modal close={() => setNaming(false)}>

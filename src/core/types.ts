@@ -66,6 +66,8 @@ export interface BoardCard {
   /** Width in px (height grows with the content). */
   w?: number;
   text?: string;
+  /** For text, sticky and link cards: the file in the project folder that holds what the card says. */
+  source?: string;
   /** For file cards: the file name, in the project folder. */
   file?: string;
   /** For page cards: the page's id, or "overview" for the project's own Overview. */
