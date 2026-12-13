@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "LifeOS",
+        "theme": "Dark",
         "width": 1280,
         "height": 820,
         "minWidth": 900,

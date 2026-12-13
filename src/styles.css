@@ -1,73 +1,42 @@
 :root {
-  /* light lavender (the Mac in light mode) */
-  --bg: #f7f3fc;
-  --main-bg: linear-gradient(165deg, #ffffff 0%, #f5f1fb 36%, #e9e2f6 100%);
-  --panel: #efe9f8;
-  --card: #fcfaff;
-  --text: #1d1830;
-  --muted: #5a5073;
-  --line: #ddd3ee;
-  --line-strong: #c9bde3;
-  --accent: #1d1830;
-  --accent-text: #ffffff;
-  --accent-soft: #6a46c4;
-  --hover: #ebe4f7;
-  --chip: #ebe4f7;
-  --chip-on: #1d1830;
-  --danger: #b42318;
-  --note: #f1eafc;
-  --note-line: #d8c9f0;
-  --good-bg: #dff0e6;
-  --good: #1d4a33;
-  --warn-bg: #fbeccb;
-  --warn: #6b4a0f;
+  /* deep violet. LifeOS is always dark, whatever the Mac is set to. */
+  color-scheme: dark;
+  --bg: #140f26;
+  --main-bg: radial-gradient(900px 520px at 92% 0%, rgba(140, 100, 210, 0.30), rgba(140, 100, 210, 0) 70%),
+    radial-gradient(700px 480px at 30% 100%, rgba(170, 100, 200, 0.14), rgba(170, 100, 200, 0) 70%),
+    linear-gradient(160deg, #140f26 0%, #201838 52%, #100b1e 100%);
+  --panel: #0a0715;
+  --card: #241c40;
+  --text: #f6f3fb;
+  --muted: #b7aed1;
+  --line: #322a52;
+  --line-strong: #463c6c;
+  --accent: #f6f3fb;
+  --accent-text: #140f26;
+  --accent-soft: #b9a2f0;
+  --hover: #2d2450;
+  --chip: #2d2450;
+  --chip-on: #f6f3fb;
+  --danger: #f2a3a3;
+  --note: #2a2147;
+  --note-line: #45386e;
+  --good-bg: rgba(140, 202, 160, 0.16);
+  --good: #9fdcb4;
+  --warn-bg: rgba(240, 207, 143, 0.16);
+  --warn: #f0cf8f;
+  --pill: rgba(255, 255, 255, 0.07);
+  --row-on: rgba(255, 255, 255, 0.08);
+  --crumb: #b9a2f0;
+  --dialog: #1b1433;
+  --field: rgba(255, 255, 255, 0.18);
   --radius: 14px;
-  --pill: #ffffff;
-  --row-on: rgba(29, 24, 48, 0.08);
-  --crumb: #483d6b;
   --topbar-h: 62px;
-  --dialog: #ffffff;
-  --field: #c9bde3;
   --font-heading: "Space Grotesk", "Inter", -apple-system, sans-serif;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* deep violet (the Mac in dark mode) */
-    --bg: #140f26;
-    --main-bg: radial-gradient(900px 520px at 92% 0%, rgba(140, 100, 210, 0.30), rgba(140, 100, 210, 0) 70%),
-      radial-gradient(700px 480px at 30% 100%, rgba(170, 100, 200, 0.14), rgba(170, 100, 200, 0) 70%),
-      linear-gradient(160deg, #140f26 0%, #201838 52%, #100b1e 100%);
-    --panel: #0a0715;
-    --card: #241c40;
-    --text: #f6f3fb;
-    --muted: #b7aed1;
-    --line: #322a52;
-    --line-strong: #463c6c;
-    --accent: #f6f3fb;
-    --accent-text: #140f26;
-    --accent-soft: #b9a2f0;
-    --hover: #2d2450;
-    --chip: #2d2450;
-    --chip-on: #f6f3fb;
-    --danger: #f2a3a3;
-    --note: #2a2147;
-    --note-line: #45386e;
-    --good-bg: rgba(140, 202, 160, 0.16);
-    --good: #9fdcb4;
-    --warn-bg: rgba(240, 207, 143, 0.16);
-    --warn: #f0cf8f;
-    --pill: rgba(255, 255, 255, 0.07);
-    --row-on: rgba(255, 255, 255, 0.08);
-    --crumb: #b9a2f0;
-    --dialog: #1b1433;
-    --field: rgba(255, 255, 255, 0.18);
-  }
 }
 
 * { box-sizing: border-box; }
@@ -708,3 +677,12 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .board-bar { flex-wrap: nowrap; }
 .board-status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board .arrow-from { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+/* narrow windows: buttons stay on one line, and the zoom sits above the toolbar */
+.board-wrap { container-type: inline-size; }
+.board-bar .right button { white-space: nowrap; }
+.board-bar select { min-width: 0; flex-shrink: 1; }
+@container (max-width: 720px) {
+  .board-dock { left: 12px; gap: 1px; max-width: calc(100% - 24px); }
+  .board-dock .dock-btn { padding: 0 7px; }
+  .board-zoom { bottom: 82px; right: 12px; }
+}
