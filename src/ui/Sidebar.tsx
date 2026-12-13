@@ -1,3 +1,4 @@
+import logo from "../assets/logo.svg";
 import { useStore, type Route } from "./hooks";
 import { Icon } from "./icons";
 
@@ -22,11 +23,16 @@ export function Sidebar({
     <nav className={`sidebar ${collapsed ? "collapsed" : ""}`}>
       <div className="brand-row">
         <div className="brand" onClick={() => go({ view: "home" })} title="Home">
+          <img className="brand-mark" src={logo} alt="" />
           <span className="side-text">LifeOS</span>
-          <span className="brand-short">L</span>
         </div>
         <button className="collapse-button" onClick={toggle} aria-label={collapsed ? "Expand sidebar" : "Minimize sidebar"} title={collapsed ? "Expand sidebar" : "Minimize sidebar"}>
-          {collapsed ? "»" : "«"}
+          {/* A panel with its sidebar bar; the arrow shows which way a click moves it. */}
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="4" />
+            <path d="M8 8.5v7" />
+            <path d={collapsed ? "M13 9l3 3-3 3" : "M16 9l-3 3 3 3"} />
+          </svg>
         </button>
       </div>
       <button className={`nav-item ${route.view === "home" ? "active" : ""}`} onClick={() => go({ view: "home" })} title="Home">

@@ -79,7 +79,7 @@ When you make a project, give it a name and say whether it's **Personal** (saved
 - Create, edit, rename and delete items; changes save automatically
 - Fields per app, plus **Fields** to add, remove or reorder them
 - Sub-folders (e.g. `My Business/Software`, `Blood Tests`)
-- Tags, search across everything (⌘K), and two-way links with "Linked from"
+- Tags, search across everything (⌘F), and two-way links with "Linked from"
 - Attach files (moved into LifeOS), open them, or show them in Finder
 - Loose-file pickup for things added in Finder
 - Settings: choose a different LifeOS folder, reread the folder

@@ -6,6 +6,7 @@ import type { BoardCard, Entry, FieldDef, Item, ModuleDef } from "./types";
 import type { Storage } from "./storage";
 import { DEFAULT_MODULES, applyOverrides, type ModuleOverrides } from "./modules";
 import { LifeIndex } from "./index";
+import { COLORS_FILE, DEFAULT_COLOR, parseColors } from "./colors";
 import { serializeItem } from "./notes";
 import { dateFromName, mediaLine } from "./journal";
 import { FOLDER_MOVES, OLD_CATEGORY_FOLDERS } from "./reorganize";
@@ -44,6 +45,8 @@ export class LifeStore {
   ready = false;
   error = "";
   private overrides: ModuleOverrides = {};
+  /** Page colour by app id ("home" for Home); apps not listed use the default. */
+  colors: Record<string, string> = {};
   private cache = new Map<string, { mtime: number; text: string }>();
   private listeners = new Set<() => void>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -217,11 +220,10 @@ export class LifeStore {
     // A details.md of your own that is already there keeps its text under another name.
     const inTheWay = this.index.entries.find((e) => dirName(e.path) === dir && fileName(e.path).toLowerCase() === DETAILS_FILE);
     if (inTheWay) await this.storage.move(inTheWay.path, join(dir, uniqueName("details", ".md", this.taken(dir))));
-    const mainPath = join(dir, "main.md");
-    const main = this.index.byPath.get(mainPath);
-    const isMain = main?.kind === "main";
+    // Some are "Main.md": a Mac treats that as the same name.
+    const main = [...this.index.items.values()].find((i) => i.kind === "main" && dirName(i.path) === dir && fileName(i.path).toLowerCase() === "main.md");
     // main.md's writing moves into details.md (a template nobody wrote in doesn't).
-    const written = isMain && main.body.trim() !== DETAILS_TEMPLATE.trim() ? main.body.trim() : "";
+    const written = main && main.body.trim() !== DETAILS_TEMPLATE.trim() ? main.body.trim() : "";
     const body = [...new Set([old.body.trim(), written].filter(Boolean))].join("\n\n");
     const details: Item = {
       ...old,
@@ -229,9 +231,9 @@ export class LifeStore {
       hasId: true,
       id: old.hasId ? old.id : newId(),
       body: body ? `${body}\n` : "",
-      files: [...new Set([...old.files, ...(isMain ? main.files : [])])],
-      tags: [...new Set([...old.tags, ...(isMain ? main.tags : [])])],
-      links: [...old.links, ...(isMain ? main.links : [])],
+      files: [...new Set([...old.files, ...(main ? main.files : [])])],
+      tags: [...new Set([...old.tags, ...(main ? main.tags : [])])],
+      links: [...old.links, ...(main ? main.links : [])],
       created: old.created || today(),
       updated: old.updated || nowStamp(),
     };
@@ -240,7 +242,7 @@ export class LifeStore {
     await this.writeNote(path, serializeItem(details, mod));
     // Only now that the new files are written do the old ones go (kept in .trash).
     const stamp = nowStamp().replace(/[:T]/g, "-");
-    for (const p of [old.path, ...(isMain ? [mainPath] : [])]) {
+    for (const p of [old.path, ...(main ? [main.path] : [])]) {
       await this.storage.move(p, join(".trash", stamp, p));
       this.cache.delete(p);
     }
@@ -314,7 +316,18 @@ export class LifeStore {
     await this.openRoot(root);
   }
 
+  async setColor(appId: string, color: string) {
+    await this.run(async () => {
+      const next = { ...this.colors, [appId]: color };
+      if (color === DEFAULT_COLOR) delete next[appId];
+      await this.storage.write(COLORS_FILE, JSON.stringify(next, null, 2) + "\n");
+      this.colors = next;
+      await this.rescanNow();
+    });
+  }
+
   private async loadModules() {
+    this.colors = parseColors(await this.storage.read(COLORS_FILE));
     const text = await this.storage.read(MODULES_FILE);
     try {
       this.overrides = text ? (JSON.parse(text) as ModuleOverrides) : {};

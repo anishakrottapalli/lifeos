@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useStore } from "./hooks";
+import { BackgroundPicker } from "./BackgroundPicker";
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "preview";
@@ -7,12 +8,26 @@ const BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "preview";
 export function SettingsView() {
   const store = useStore();
   const [msg, setMsg] = useState("");
+  // Every page, in the sidebar's order.
+  const pages = [{ id: "home", name: "Home" }, ...store.modules.filter((m) => !m.hidden), { id: "settings", name: "Settings" }];
 
   return (
     <div className="page">
       <header className="page-head">
         <h1>Settings</h1>
       </header>
+
+      <section className="card">
+        <h3>Background colours</h3>
+        <ul className="bg-list">
+          {pages.map((p) => (
+            <li key={p.id}>
+              <span>{p.name}</span>
+              <BackgroundPicker appId={p.id} page={p.name} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="card">
         <h3>This version of LifeOS</h3>
