@@ -11,15 +11,19 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
   const [tab, setTab] = useState<"All" | ProjectGroup>("All");
   const allProjects = store.index.projects();
   const projects = allProjects.filter((p) => tab === "All" || displayValue(p.fields["Type"]) === tab);
-  const depth = (p: Item) => {
-    let n = 0;
-    let cur = store.index.parentProject(p);
-    while (cur) {
-      n++;
-      cur = store.index.parentProject(cur);
-    }
-    return n;
+  // Sub-projects stay tucked under their project until you open its dropdown.
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setOpened((s) => new Set(s.has(id) ? [...s].filter((x) => x !== id) : [...s, id]));
+  const children = (p: Item) => allProjects.filter((q) => store.index.parentProject(q)?.id === p.id);
+  const shown = new Set(projects.map((p) => p.id));
+  const rows: { p: Item; depth: number; kids: number }[] = [];
+  const addRow = (p: Item, depth: number) => {
+    const kids = children(p);
+    rows.push({ p, depth, kids: kids.length });
+    if (opened.has(p.id)) kids.forEach((k) => addRow(k, depth + 1));
   };
+  // A project is listed on its own unless the project it sits in is in this tab too.
+  projects.filter((p) => !shown.has(store.index.parentProject(p)?.id ?? "")).forEach((p) => addRow(p, 0));
 
   return (
     <div className="page">
@@ -58,7 +62,7 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
           </button>
         </div>
       ) : (
-        <table className="table flat-table">
+        <table className="table flat-table projects-table">
           <thead>
             <tr>
               <th>Project</th>
@@ -68,18 +72,35 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
             </tr>
           </thead>
           <tbody>
-            {projects.map((p) => (
+            {rows.map(({ p, depth, kids }) => (
               <tr key={p.id} onClick={() => go({ view: "item", id: p.id })}>
                 <td className="strong">
-                  <span style={{ paddingLeft: depth(p) * 22 }}>
-                    <svg className="folder-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <span style={{ paddingLeft: depth * 22 }}>
+                    {kids > 0 ? (
+                      <button
+                        className="sub-toggle"
+                        aria-expanded={opened.has(p.id)}
+                        aria-label={`${opened.has(p.id) ? "Hide" : "Show"} sub-projects of ${p.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggle(p.id);
+                        }}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 6l6 6-6 6" />
+                        </svg>
+                      </button>
+                    ) : (
+                      <span className="sub-toggle" aria-hidden="true" />
+                    )}
+                    <svg className="folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
                     </svg>
                     {p.title}
                   </span>
                 </td>
                 <td>{tab === "Venture" ? displayValue(p.fields["Division"]) || "—" : displayValue(p.fields["Type"])}</td>
-                <td className="muted">{allProjects.filter((q) => store.index.parentProject(q)?.id === p.id).length || "—"}</td>
+                <td className="muted">{kids || "—"}</td>
                 <td className="muted">{timeAgo(p.updated)}</td>
               </tr>
             ))}
@@ -90,7 +111,7 @@ export function ProjectsView({ go }: { go: (r: Route) => void }) {
       {store.index.looseProjectNotes().length > 0 && (
         <section className="loose">
           <h2>Notes that aren't projects yet</h2>
-          <p className="muted small">Plain notes in the Projects folder. Turn one into a project to give it its own folder and sections.</p>
+          <p className="muted small">Plain notes in the Projects folder. Turn one into a project to give it its own folder and artboard.</p>
           <ul className="list">
             {store.index.looseProjectNotes().map((n) => (
               <li key={n.id} className="row">

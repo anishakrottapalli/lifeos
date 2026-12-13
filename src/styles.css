@@ -469,6 +469,12 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 /* ---------- design refresh 4: New project window, Projects list ---------- */
 .flat-table td { font-size: 14px; }
 .flat-table td:nth-child(2), .flat-table td:nth-child(3) { color: var(--text); }
+.projects-table td { padding: 12px 0; vertical-align: middle; }
+.projects-table td.strong { font-size: 14px; font-weight: 500; }
+.projects-table .sub-toggle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; margin-right: 4px; border: none; background: transparent; color: var(--muted); vertical-align: middle; }
+.projects-table button.sub-toggle { cursor: pointer; }
+.projects-table button.sub-toggle:hover { color: var(--text); background: var(--hover); }
+.projects-table .sub-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .modal-backdrop { background: rgba(4, 9, 18, 0.66); }
 .modal.new-project { width: min(760px, 94vw); padding: 32px 34px 28px; background: var(--dialog); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
 .new-project h2 { font-family: var(--font-heading); font-weight: 500; font-size: 26px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 26px; }

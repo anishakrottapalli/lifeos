@@ -402,6 +402,15 @@ board:
     expect(store.index.partsOf(now).notes).toHaveLength(0); // card files aren't listed twice
   });
 
+  it("a capital-M Main.md is folded into details.md too", async () => {
+    const { mem, store } = await fresh();
+    mem.dropFile("Projects/Personal/Old/old.lifeos", "---\nid: abc\nkind: project\ntitle: Old\n---\n");
+    mem.dropFile("Projects/Personal/Old/Main.md", "---\nkind: main\ntitle: Main\n---\n\nMy notes\n");
+    await store.openRoot("");
+    expect(mem.files.has("Projects/Personal/Old/Main.md")).toBe(false);
+    expect(mem.files.get("Projects/Personal/Old/details.md")!.text).toContain("My notes");
+  });
+
   it("an untouched main.md adds nothing, and the board in projectboard.lifeos is kept", async () => {
     const { mem, store } = await fresh();
     mem.dropFile("Projects/Personal/Old/Old.md", "---\nid: abc\nkind: project\ntitle: Old\n---\n");
