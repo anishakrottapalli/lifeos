@@ -776,8 +776,8 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .bg-custom input { width: 46px; height: 28px; padding: 2px; border-radius: 8px; }
 
 /* ---------- Life: resume ---------- */
-.resume-year { margin-top: 28px; }
-.resume-year h3 { font-family: var(--font-heading); font-size: 20px; font-weight: 500; letter-spacing: 0.06em; margin: 0 0 10px; }
-.resume-date { font-size: 13px; min-width: 96px; text-align: right; }
-.day-list .row .pill { margin-left: 12px; }
+.resume-table td { padding: 16px 12px 16px 0; vertical-align: top; }
+.resume-table .resume-date { white-space: nowrap; width: 140px; }
+.resume-table th:first-child { width: 140px; }
+.resume-table td .pill { margin-right: 6px; white-space: nowrap; }
 .day-list .row .row-title { flex: 1; }

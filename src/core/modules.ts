@@ -17,11 +17,11 @@ export const DEFAULT_MODULES: ModuleDef[] = [
     name: "Life",
     icon: "🌱",
     folder: "Life",
-    description: "Goals (by area, including Relationship), my life resume (the exciting things that have happened), my bucket list, and my favorites: the exact things I buy again, like a concealer shade. Routines live in To-Do & Routines.",
+    description: "Goals (by area, including Relationship), my life resume (the exciting things that have happened), things I want to do, my bucket list, and my favorites: the exact things I buy again, like a concealer shade. Routines live in To-Do & Routines.",
     storage: "mac",
     linkKinds: ["project", "related"],
     fields: [
-      f("Section", "select", ["Goal", "Bucket list", "Favorite", "Resume"]),
+      f("Section", "select", ["Goal", "Bucket list", "Favorite", "Resume", "Want to do"]),
       f("Date"),
       f("Status", "select", ["Not started", "In progress", "Done"]),
       f("Area", "select", ["Career", "Money", "Health", "Relationship", "Personal growth", "Home", "Fun & travel", "Other"]),

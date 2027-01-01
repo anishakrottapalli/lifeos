@@ -21,7 +21,7 @@ The owner is not a coder. Explain changes in plain language, and keep the app mi
 
 ## Life app
 
-The Life screen (`src/ui/LifeView.tsx`) has one section so far: **Resume**, the owner's own list of exciting things that have happened (stands alone; it does not pull from other apps). Each entry is a note in `Life/Resume/` with `Section: Resume`, a `Date` (optional, loose like "2014" or "May 2018", saved sortable by `src/core/resume.ts`), the words of what happened as the title, and tags (like "LA 2025"). Newest first, grouped by year (undated last), with tag filter pills. Goals, Bucket list and Favorites are next.
+The Life screen (`src/ui/LifeView.tsx`) is a list of its pages (`LIFE_PAGES`): **Life Resume** and **Want To Dos** (`Life/Want To Dos/`, `Section: Want to do`, same table; Goals, Bucket list and Favorites are next). Each page is a plain, read-only table like a database (columns Date, What happened, Tag; rows do not open, by the owner's choice), newest first with undated last. Each row is a note in `Life/Resume/` with `Section: Resume`, a `Date` (optional, loose like "2014" or "May 2018", saved sortable by `src/core/resume.ts`), the words as the title, and tags (like "LA 2025"). **+ Add** asks for those three things. It stands alone; it does not pull from other apps.
 
 ## Projects app (newest first)
 
