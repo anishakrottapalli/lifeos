@@ -119,6 +119,13 @@ describe("store", () => {
     expect(store.index.backlinks(biz.id)).toHaveLength(2);
   });
 
+  it("keeps Life resume entries in Life/Resume with a date", async () => {
+    const { store } = await fresh();
+    const e = await store.createItem("life", "Ran a half marathon", "Resume", { Section: "Resume", Date: "2026-05-01" });
+    expect(e.path).toBe("Life/Resume/Ran a half marathon.md");
+    expect(store.index.inModule("life").some((i) => i.id === e.id && i.folder === "Resume")).toBe(true);
+  });
+
   it("gives Finder-made notes an id when something links to them", async () => {
     const { mem, store } = await fresh();
     mem.dropFile("Library/Dune.md", "# Dune");

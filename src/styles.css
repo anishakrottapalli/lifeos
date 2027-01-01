@@ -774,3 +774,10 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .bg-swatch.on { box-shadow: 0 0 0 2px var(--dialog), 0 0 0 4px var(--text); }
 .bg-custom { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13px; }
 .bg-custom input { width: 46px; height: 28px; padding: 2px; border-radius: 8px; }
+
+/* ---------- Life: resume ---------- */
+.resume-year { margin-top: 28px; }
+.resume-year h3 { font-family: var(--font-heading); font-size: 20px; font-weight: 500; letter-spacing: 0.06em; margin: 0 0 10px; }
+.resume-date { font-size: 13px; min-width: 96px; text-align: right; }
+.day-list .row .pill { margin-left: 12px; }
+.day-list .row .row-title { flex: 1; }
