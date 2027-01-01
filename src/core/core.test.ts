@@ -6,6 +6,7 @@ import { parseItem, serializeItem, splitFrontmatter } from "./notes";
 import { safeFolder, safeName } from "./paths";
 import { moduleForPath } from "./index";
 import { DEFAULT_MODULES } from "./modules";
+import { LIFE_PAGES } from "./lifetable";
 
 async function fresh() {
   const mem = new MemoryStorage(false);
@@ -1006,5 +1007,20 @@ describe("page colours", () => {
     expect(isLight("#101a2e")).toBe(false);
     expect(parseColors('{"a":"red; }","b":"#000000"}')).toEqual({ b: "#000000" });
     expect(parseColors("broken")).toEqual({});
+  });
+});
+
+describe("life pages as one document", () => {
+  it("folds old one-note-per-row files into Life/Life Resume.md and trashes them", async () => {
+    const { mem, store } = await fresh();
+    await store.createItem("life", "Went to Vidcon", "Resume", { Section: "Resume", Date: "2014" });
+    await store.createItem("life", "Shaved My Head", "Resume", { Section: "Resume", Date: "" });
+    await store.rebuild();
+    await (store as unknown as { mergeLifeTables(): Promise<void> }).mergeLifeTables();
+    expect(store.lifeRows(LIFE_PAGES[0]).map((r) => r.text)).toEqual(["Went to Vidcon", "Shaved My Head"]);
+    const keys = [...mem.files.keys()];
+    expect(keys.filter((k) => k.startsWith("Life/Resume/"))).toEqual([]);
+    expect(keys).toContain("Life/Life Resume.md");
+    expect(keys.some((k) => k.startsWith(".trash/") && k.endsWith("Went to Vidcon.md"))).toBe(true);
   });
 });

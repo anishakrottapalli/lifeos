@@ -12,6 +12,8 @@ import { dateFromName, mediaLine } from "./journal";
 import { FOLDER_MOVES, OLD_CATEGORY_FOLDERS } from "./reorganize";
 import { parseNote } from "./notability";
 import { newId } from "./ids";
+import { LIFE_PAGES, lifePagePath, parseTable, serializeTable, sortRows, type LifePage, type LifeRow } from "./lifetable";
+import { parseResumeDate } from "./resume";
 import {
   DETAILS_TEMPLATE,
   MODULES_FOLDER,
@@ -100,6 +102,7 @@ export class LifeStore {
     }
     await this.rescan();
     await this.upgradeOldProjects();
+    await this.mergeLifeTables();
     await this.markCoursesCompletedOnce();
     this.unwatch?.();
     this.unwatch = this.storage.onChange(() => this.scheduleRescan());
@@ -1150,6 +1153,49 @@ export class LifeStore {
     const stamp = nowStamp().replace(/[:T]/g, "-");
     await this.storage.move(old, join(".trash", stamp, old));
     this.cache.delete(old);
+  }
+
+  // ---------- Life pages (Life Resume, Want To Dos): one document each ----------
+  /** The rows of a Life page's document (empty if it isn't there yet). */
+  lifeRows(page: LifePage): LifeRow[] {
+    return parseTable(this.index.byPath.get(lifePagePath(page))?.body ?? "");
+  }
+
+  /** Save a Life page's whole table as its one document. */
+  saveLifeRows(page: LifePage, rows: LifeRow[]): Promise<void> {
+    return this.run(async () => {
+      await this.writeNote(lifePagePath(page), serializeTable(page, rows));
+      await this.rescanNow();
+    });
+  }
+
+  /**
+   * The first version kept one note per row in Life/Resume and Life/Want To Dos. Fold those into the page's one
+   * document and move the old notes to .trash (nothing is deleted for real).
+   */
+  private async mergeLifeTables() {
+    await this.run(async () => {
+      let changed = false;
+      for (const page of LIFE_PAGES) {
+        const old = this.index.inModule("life").filter((i) => i.folder === page.oldFolder && !i.body.trim());
+        if (!old.length) continue;
+        const rows = this.lifeRows(page);
+        for (const n of old) {
+          const date = String(n.fields["Date"] ?? "");
+          const row = { date: parseResumeDate(date) ?? date, text: n.title, tags: n.tags };
+          if (!rows.some((r) => r.date === row.date && r.text === row.text)) rows.push(row);
+        }
+        await this.writeNote(lifePagePath(page), serializeTable(page, sortRows(rows)));
+        const stamp = nowStamp().replace(/[:T]/g, "-");
+        for (const n of old) {
+          await this.storage.move(n.path, join(".trash", stamp, n.path));
+          this.cache.delete(n.path);
+        }
+        await this.storage.removeEmptyDir(`Life/${page.oldFolder}`);
+        changed = true;
+      }
+      if (changed) await this.rescanNow();
+    });
   }
 
   /** Write a note and make sure the next scan rereads it. */

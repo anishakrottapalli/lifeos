@@ -1,21 +1,14 @@
-// The Life app: a page that lists its pages (so far only "Life Resume"; Goals and the rest come next).
-// Life Resume is a plain read-only table (Date, What happened, Tag) of the notes in "Life/Resume/", newest first.
+// The Life app: a page that lists its pages (Life Resume, Want To Dos; Goals and the rest come next).
+// Each page is ONE document in the Life folder holding a table (Date, text, Tag). Here it is a table you can edit
+// by clicking into a cell; rows do not open.
 
 import { useMemo, useState } from "react";
+import { LIFE_PAGES, sortRows, type LifePage, type LifeRow } from "../core/lifetable";
 import { parseResumeDate, showResumeDate } from "../core/resume";
-import { displayValue, useStore, type Route } from "./hooks";
+import { useStore } from "./hooks";
 import { Modal } from "./Modal";
 
-export const RESUME_FOLDER = "Resume";
-
-/** The pages of the Life app. Each is a table of notes in its own folder inside Life. */
-export const LIFE_PAGES = [
-  { id: "resume", name: "Life Resume", folder: RESUME_FOLDER, section: "Resume", placeholder: "e.g. Went paragliding in Tennessee", ask: "What happened?" },
-  { id: "wants", name: "Want To Dos", folder: "Want To Dos", section: "Want to do", placeholder: "e.g. Go glamping", ask: "What do you want to do?" },
-] as const;
-type LifePage = (typeof LIFE_PAGES)[number];
-
-export function LifeView(_: { go: (r: Route) => void }) {
+export function LifeView() {
   const [page, setPage] = useState<LifePage | null>(null);
   return page ? <LifeTable key={page.id} page={page} back={() => setPage(null)} /> : <LifeHome open={setPage} />;
 }
@@ -35,7 +28,7 @@ function LifeHome({ open }: { open: (p: LifePage) => void }) {
       </header>
       <ul className="list day-list">
         {LIFE_PAGES.map((p) => {
-          const count = store.index.inModule("life").filter((i) => i.folder === p.folder).length;
+          const count = store.lifeRows(p).length;
           return (
             <li key={p.id} className="row" onClick={() => open(p)}>
               <span className="row-title strong">{p.name}</span>
@@ -55,37 +48,29 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
   const store = useStore();
   const mod = store.module("life");
   const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
   const [date, setDate] = useState("");
   const [tag, setTag] = useState("");
   const [error, setError] = useState("");
 
-  // Everything in this page's folder, newest first (notes with no date go last).
-  const entries = useMemo(
-    () =>
-      store.index
-        .inModule("life")
-        .filter((i) => i.folder === page.folder || i.folder.startsWith(page.folder + "/"))
-        .sort((a, b) => {
-          const da = displayValue(a.fields["Date"]);
-          const db = displayValue(b.fields["Date"]);
-          return Number(!da) - Number(!db) || db.localeCompare(da) || a.title.localeCompare(b.title);
-        }),
+  const rows = useMemo(
+    () => sortRows(store.lifeRows(page)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store.index.items, store.version],
   );
-
   if (!mod) return <div className="page">Unknown app.</div>;
 
+  const save = (next: LifeRow[]) => store.saveLifeRows(page, next);
+  const change = (i: number, patch: Partial<LifeRow>) => save(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+
   async function create() {
-    if (!title.trim()) return;
+    if (!text.trim()) return;
     const when = parseResumeDate(date);
     if (when === undefined) return setError("I couldn't read that date. Try 2014, May 2018 or 5/31/2025.");
-    const item = await store.createItem("life", title.trim(), page.folder, { Section: page.section, Date: when });
-    const tagName = tag.trim().replace(/^#/, "");
-    if (tagName) await store.saveItem({ ...item, tags: [tagName] });
+    const tags = tag.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean);
+    await save([...rows, { date: when, text: text.trim(), tags }]);
     setAdding(false);
-    setTitle("");
+    setText("");
     setDate("");
     setTag("");
     setError("");
@@ -103,7 +88,7 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
         <div className="page-title-row">
           <h1>{page.name}</h1>
           <div className="actions">
-            <button onClick={() => store.storage.mkdir(`${mod.folder}/${page.folder}`).then(() => store.storage.reveal(`${mod.folder}/${page.folder}`))}>Show in Finder</button>
+            <button onClick={() => store.storage.reveal("Life")}>Show in Finder</button>
             <button className="primary" onClick={() => setAdding(true)}>
               + Add
             </button>
@@ -111,7 +96,7 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
         </div>
       </header>
 
-      {entries.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="empty">
           <p>Nothing here yet.</p>
           <button className="primary" onClick={() => setAdding(true)}>
@@ -123,21 +108,63 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
           <thead>
             <tr>
               <th>Date</th>
-              <th>{page.id === "resume" ? "What happened" : "What"}</th>
+              <th>{page.whatColumn}</th>
               <th>Tag</th>
+              <th />
             </tr>
           </thead>
           <tbody>
-            {entries.map((i) => (
-              <tr key={i.id}>
-                <td className="muted resume-date">{showResumeDate(displayValue(i.fields["Date"])) || "—"}</td>
-                <td>{i.title}</td>
+            {rows.map((r, i) => (
+              // The key holds the row's words, so a row that moves (after a date change) redraws with its new words.
+              <tr key={`${i}|${r.date}|${r.text}|${r.tags.join(",")}`}>
+                <td className="resume-date">
+                  <input
+                    className="cell-input"
+                    aria-label="Date"
+                    placeholder="—"
+                    defaultValue={showResumeDate(r.date)}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v === showResumeDate(r.date)) return;
+                      change(i, { date: parseResumeDate(v) ?? v });
+                    }}
+                  />
+                </td>
                 <td>
-                  {i.tags.map((t) => (
-                    <span key={t} className="pill">
-                      {t}
-                    </span>
-                  ))}
+                  <input
+                    className="cell-input"
+                    aria-label={page.whatColumn}
+                    defaultValue={r.text}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v === r.text) return;
+                      if (!v) return void (e.target.value = r.text);
+                      change(i, { text: v });
+                    }}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input"
+                    aria-label="Tag"
+                    placeholder="—"
+                    defaultValue={r.tags.join(", ")}
+                    onBlur={(e) => {
+                      const tags = e.target.value.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean);
+                      if (tags.join(", ") === r.tags.join(", ")) return;
+                      change(i, { tags });
+                    }}
+                  />
+                </td>
+                <td className="row-x">
+                  <button
+                    className="cell-delete"
+                    title="Delete this row"
+                    aria-label="Delete this row"
+                    onClick={() => window.confirm(`Delete "${r.text}"?`) && save(rows.filter((_, k) => k !== i))}
+                  >
+                    ×
+                  </button>
                 </td>
               </tr>
             ))}
@@ -160,7 +187,7 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
             </label>
             <label className="field">
               <span className="field-label">{page.ask}</span>
-              <input value={title} placeholder={page.placeholder} onChange={(e) => setTitle(e.target.value)} />
+              <input value={text} placeholder={page.placeholder} onChange={(e) => setText(e.target.value)} />
             </label>
             <label className="field">
               <span className="field-label">Tag</span>
@@ -171,7 +198,7 @@ function LifeTable({ page, back }: { page: LifePage; back: () => void }) {
               <button type="button" onClick={() => setAdding(false)}>
                 Cancel
               </button>
-              <button className="primary" type="submit" disabled={!title.trim()}>
+              <button className="primary" type="submit" disabled={!text.trim()}>
                 Add
               </button>
             </div>

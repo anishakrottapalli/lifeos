@@ -106,7 +106,7 @@ export function App() {
         )}
         {route.view === "home" && <Home go={go} />}
         {route.view === "module" &&
-          (route.id === "projects" ? <ProjectsView go={go} /> : route.id === "journal" ? <JournalList go={go} /> : route.id === "life" ? <LifeView go={go} /> : (SHOW_APP_LISTS || LIST_APPS.has(route.id) ? <ModuleView key={route.id} moduleId={route.id} go={go} /> : <BlankApp key={route.id} moduleId={route.id} />))}
+          (route.id === "projects" ? <ProjectsView go={go} /> : route.id === "journal" ? <JournalList go={go} /> : route.id === "life" ? <LifeView /> : (SHOW_APP_LISTS || LIST_APPS.has(route.id) ? <ModuleView key={route.id} moduleId={route.id} go={go} /> : <BlankApp key={route.id} moduleId={route.id} />))}
         {route.view === "program" && <ProgramView key={route.dir} dir={route.dir} go={go} />}
         {route.view === "item" && renderItem(route.id, route.page === "details")}
         {route.view === "settings" && <SettingsView />}

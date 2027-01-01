@@ -775,9 +775,15 @@ h1, h1.hero, h1.day-title, .page-title-row h1, .course-page .title-input, .title
 .bg-custom { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13px; }
 .bg-custom input { width: 46px; height: 28px; padding: 2px; border-radius: 8px; }
 
-/* ---------- Life: resume ---------- */
-.resume-table td { padding: 16px 12px 16px 0; vertical-align: top; }
-.resume-table .resume-date { white-space: nowrap; width: 140px; }
-.resume-table th:first-child { width: 140px; }
-.resume-table td .pill { margin-right: 6px; white-space: nowrap; }
+/* ---------- Life: resume and other table pages ---------- */
+.resume-table td { padding: 6px 12px 6px 0; vertical-align: middle; }
+.resume-table .resume-date, .resume-table th:first-child { width: 130px; }
+.resume-table th:last-child, .resume-table .row-x { width: 36px; padding-right: 0; }
+.cell-input { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 10px 8px; color: inherit; font: inherit; }
+.cell-input:hover { border-color: var(--line); }
+.cell-input:focus { outline: none; border-color: var(--accent); background: var(--pill); }
+.cell-delete { background: transparent; border: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 8px; opacity: 0; cursor: pointer; }
+.resume-table tr:hover .cell-delete, .cell-delete:focus { opacity: 1; }
 .day-list .row .row-title { flex: 1; }
+.resume-table { table-layout: fixed; width: 100%; }
+.resume-table th:nth-child(3) { width: 170px; }
