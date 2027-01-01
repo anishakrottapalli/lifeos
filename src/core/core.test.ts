@@ -1015,9 +1015,10 @@ describe("life pages as one document", () => {
     const { mem, store } = await fresh();
     await store.createItem("life", "Went to Vidcon", "Resume", { Section: "Resume", Date: "2014" });
     await store.createItem("life", "Shaved My Head", "Resume", { Section: "Resume", Date: "" });
+    mem.dropFile("Life/Resume/Panel.md", "---\ntitle: Panel\nSection: Resume\nDate: \"2026-06-23\"\n---\n\n6pm-8pm\n\nhttps://example.com\n");
     await store.rebuild();
     await (store as unknown as { mergeLifeTables(): Promise<void> }).mergeLifeTables();
-    expect(store.lifeRows(LIFE_PAGES[0]).map((r) => r.text)).toEqual(["Went to Vidcon", "Shaved My Head"]);
+    expect(store.lifeRows(LIFE_PAGES[0]).map((r) => r.text)).toEqual(["Panel - 6pm-8pm https://example.com", "Went to Vidcon", "Shaved My Head"]);
     const keys = [...mem.files.keys()];
     expect(keys.filter((k) => k.startsWith("Life/Resume/"))).toEqual([]);
     expect(keys).toContain("Life/Life Resume.md");

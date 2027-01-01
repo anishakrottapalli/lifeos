@@ -1177,12 +1177,14 @@ export class LifeStore {
     await this.run(async () => {
       let changed = false;
       for (const page of LIFE_PAGES) {
-        const old = this.index.inModule("life").filter((i) => i.folder === page.oldFolder && !i.body.trim());
+        const old = this.index.inModule("life").filter((i) => i.folder === page.oldFolder);
         if (!old.length) continue;
         const rows = this.lifeRows(page);
         for (const n of old) {
           const date = String(n.fields["Date"] ?? "");
-          const row = { date: parseResumeDate(date) ?? date, text: n.title, tags: n.tags };
+          // A note's extra writing (times, a link) joins its words so nothing is lost.
+          const extra = n.body.trim().replace(/\s*\n+\s*/g, " ");
+          const row = { date: parseResumeDate(date) ?? date, text: extra ? `${n.title} - ${extra}` : n.title, tags: n.tags };
           if (!rows.some((r) => r.date === row.date && r.text === row.text)) rows.push(row);
         }
         await this.writeNote(lifePagePath(page), serializeTable(page, sortRows(rows)));
